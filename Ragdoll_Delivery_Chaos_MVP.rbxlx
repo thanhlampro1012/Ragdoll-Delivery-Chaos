@@ -5190,12 +5190,13 @@ end
 
 -- Dọn sạch Đá Tảng đang lăn & phục hồi toàn bộ Cầu Kính khi mở hợp đồng chuyến hàng mới
 local function isSafeCheckpointZ(z: number): boolean
-	if z >= -22 then
+	if z >= -26 then
 		return true
 	end
 	for cpIdx = 1, 5 do
 		local cpZ = -cpIdx * GameConfig.CHECKPOINT_INTERVAL_M * GameConfig.STUDS_PER_METER
-		if math.abs(z - cpZ) <= 20 then
+		-- Giữ vùng đệm >= 25 studs (> nửa đảo 17 + bán kính nổ thiên thạch 6.2) để 5 đảo Checkpoint an toàn tuyệt đối!
+		if math.abs(z - cpZ) <= 25 then
 			return true
 		end
 	end
