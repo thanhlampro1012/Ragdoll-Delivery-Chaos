@@ -1,0 +1,12 @@
+# Temporary & OS files
+_temp/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Roblox Studio lock / backup files
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxlx.bak
+*.rbxl.bak
