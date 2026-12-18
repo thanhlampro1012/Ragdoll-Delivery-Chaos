@@ -2,10 +2,10 @@
 
 Tệp này cung cấp ngữ cảnh chuẩn xác cho các AI Agent trong **Antigravity IDE (Anti IDE)** khi phát triển dự án **Khiêng Hàng Vật Lý Co-op (`Ragdoll Delivery Chaos` — Update 1.3)**.
 
-## 1. Kiến Trúc Rojo & Luau Strict Mode (13 Module `--!strict` | 12 `RemoteEvents`)
+## 1. Kiến Trúc Rojo & Luau Strict Mode (14 Module `--!strict` | 12 `RemoteEvents`)
 - Mọi tệp trong `src/` bật `--!strict` (khai báo trong `.luaurc`).
 - Ánh xạ `default.project.json`:
-  - `src/shared/` -> `ReplicatedStorage.Shared` (`GameConfig`, `MonetizationConfig`, `RemotesInit`)
+  - `src/shared/` -> `ReplicatedStorage.Shared` (`GameConfig`, `MonetizationConfig`, `RemotesInit`, `Locale`)
   - `src/server/` -> `ServerScriptService.Server` (`Main.server`, `AnalyticsTracker`, `CourseBuilder`, `CargoAndRopeService`, `HazardDirector`, `RagdollManager`, `DataManager`, `MonetizationService`)
   - `src/client/` -> `StarterPlayer.StarterPlayerScripts.Client` (`DeliveryHUD.client`, `CameraAndRagdollFX.client`)
 

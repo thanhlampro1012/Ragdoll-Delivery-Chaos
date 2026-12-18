@@ -1,6 +1,6 @@
 # CHECKLIST VIỆC BẠN CẦN LÀM ĐỂ PHÁT HÀNH LIVE — RAGDOLL DELIVERY CHAOS (UPDATE 1.3)
 
-Toàn bộ mã nguồn (`13` module `--!strict`, `12` `RemoteEvents`), đồ họa 3 cấp bậc (`THẤP / VỪA / CAO`), 5 Biến Thể Chuyến Hàng, 6 Vệt Chạy 3D, nhạc nền BGM, ảnh quảng bá và GitHub Actions CI đều đã hoàn thiện & kiểm định `100%`. Dưới đây là **6 bước thực tế** bạn cần trực tiếp thao tác trên **Roblox Studio** & **Roblox Creator Hub** để đưa game lên phát hành chính thức (`LIVE`).
+Toàn bộ mã nguồn (`14` module `--!strict`, `12` `RemoteEvents`), **Song Ngữ Quốc Tế (`EN` Global mặc định + tự nhận diện `VI` + nút đổi nóng `EN / VI`)**, đồ họa 3 cấp bậc (`LOW / MED / HIGH`), 5 Biến Thể Chuyến Hàng, 6 Vệt Chạy 3D, nhạc nền BGM, ảnh quảng bá không chữ và GitHub Actions CI đều đã hoàn thiện & kiểm định `100%`. Dưới đây là **6 bước thực tế** bạn cần trực tiếp thao tác trên **Roblox Studio** & **Roblox Creator Hub** để đưa game lên phát hành chính thức (`LIVE`) toàn cầu.
 
 ---
 
@@ -9,7 +9,8 @@ Toàn bộ mã nguồn (`13` module `--!strict`, `12` `RemoteEvents`), đồ h�
 Mở trực tiếp file `Ragdoll_Delivery_Chaos_MVP.rbxlx` trong **Roblox Studio** và kiểm tra lần lượt 3 chế độ:
 
 - [ ] **Test Solo (`F5`):**
-  - [ ] Kiểm tra 3 cấp bậc đồ họa bằng nút **`CAO / VỪA / THẤP`** trên góc phải TopBar (hoặc phím **`[V]`**): xác nhận cấp `CAO` hiện đầy đủ tuyết rơi, mây 3D, đèn lồng, khinh khí cầu `500M`, còn cấp `THẤP` tắt bóng động & mượt rõ rệt.
+  - [ ] Kiểm tra nút chuyển ngôn ngữ **`EN / VI`** trên TopBar: xác nhận toàn bộ HUD, Shop, Nhiệm Vụ, Thẻ Tân Thủ và thông báo từ Server chuyển mượt giữa **Tiếng Anh Quốc Tế** và **Tiếng Việt** tức thì.
+  - [ ] Kiểm tra 3 cấp bậc đồ họa bằng nút **`HIGH / MED / LOW`** (`CAO / VỪA / THẤP`) trên góc phải TopBar (hoặc phím **`[V]`**): xác nhận cấp `HIGH` hiện đầy đủ tuyết rơi, mây 3D, đèn lồng, khinh khí cầu `500M`, còn cấp `LOW` tắt bóng động & mượt rõ rệt.
   - [ ] Kiểm tra âm thanh bằng nút **`LOA / SFX / TẮT`**: xác nhận **nhạc nền BGM (`Paradise Falls`)** và **5 âm thanh SFX** trong `src/shared/GameConfig.luau` phát tiếng bình thường trên tài khoản của bạn. *(Nếu âm thanh nào bị Roblox Audio Privacy chặn im lặng, chọn âm thanh miễn phí mới trên Creator Store và thay ID vào `GameConfig.SOUNDS`.)*
   - [ ] Tại Trạm `0M`, thử bấm **`[E]`** ở **Trụ Đổi Kiện Hàng** (5 loại hàng, gồm *Bom Hẹn Giờ*) và **Trụ Đèo Bão Tố** (`x1.5 Xu`).
   - [ ] Móc dây **`[R]`**, kéo qua đủ 5 chặng (Cầu Treo Gió Tạt → Búa Quả Lắc + Đệm Nhún → Sàn Băng + Cầu Kính Vỡ → Thanh Quét → Đá Lăn Chặng 5) tới Đích `500M`.
@@ -34,15 +35,17 @@ Bản hiện tại đã có đầy đủ kiến trúc 3D Low-Poly (Kho Hàng `0M
 
 ---
 
-## Bước 3 — Publish Game & Cấu Hình Creator Hub
+## Bước 3 — Publish Game & Cấu Hình Creator Hub (Chuẩn Phát Hành Quốc Tế)
 
-- [ ] Trong Roblox Studio: chọn **`File → Publish to Roblox...`**, đặt tên **`Ragdoll Delivery Chaos`** (tạm để `Private` trong lúc gắn ID).
+- [ ] Trong Roblox Studio: chọn **`File → Publish to Roblox...`**, đặt tên **`Ragdoll Delivery Chaos [CO-OP]`** (tạm để `Private` trong lúc gắn ID).
 - [ ] Vào **`Home → Game Settings → Security`**: bật **`Enable Studio Access to API Services`** (bắt buộc để `DataStore` lưu tiến trình).
 - [ ] Vào **`Home → Game Settings → Communication`**: bật **`Enable Microphone` (Spatial Voice)** để người chơi Co-op nói chuyện & tạo clip viral.
-- [ ] Mở **Roblox Creator Hub** → chọn Experience vừa tạo → mục **Configure Experience / Places**:
-  - [ ] Upload **Thumbnail `16:9`**: `assets/thumbnail_16x9.jpg`
-  - [ ] Upload **Game Icon `1:1`**: `assets/game_icon_1x1.jpg`
-  - [ ] Điền mô tả tiếng Việt + tiếng Anh ngắn gọn (kèm nhắc mã quà tân thủ **`UPDATE11`** & **`SHIPPER500`**).
+- [ ] Mở **Roblox Creator Hub** → chọn Experience vừa tạo:
+  - [ ] **Places / Media:** Upload **Thumbnail `16:9`** (`assets/thumbnail_16x9.jpg`) và **Game Icon `1:1`** (`assets/game_icon_1x1.jpg`) — cả 2 ảnh đều không dính chữ, dùng thẳng toàn cầu.
+  - [ ] **Description (Tiếng Anh Global):** Dán mô tả chuẩn SEO (gợi ý):
+    > `Team up (1-4 Players) to haul crazy physics cargo 500M up the mountain! Survive mountain wind gusts, pendulum hammers, glass bridges, spinning sweepers, rolling boulders & random run modifiers! Press [R] to hook rope (+25% Coins per teammate), [E] to rescue falling friends, and [G] to troll-shove! 🎁 Codes: UPDATE11, SHIPPER500, TROLLBRO`
+  - [ ] **Localization → Settings:** Bật **`Automatic Text Capture`** + **`Automatic Translation`** để Roblox tự dịch tự động từ Tiếng Anh gốc sang **16+ ngôn ngữ toàn cầu** (Tây Ban Nha, Bồ Đào Nha, Nhật, Hàn, Pháp, Đức...) — riêng người chơi Việt Nam đã có sẵn bản dịch Tiếng Việt tự nhiên tích hợp trong game!
+  - [ ] **Audience → Content Maturity Questionnaire:** Trả lời bảng khảo sát để nhận nhãn **`Minimal (All Ages)`** (bắt buộc để thuật toán đề xuất toàn cầu cho mọi độ tuổi).
 
 ---
 
@@ -51,18 +54,18 @@ Bản hiện tại đã có đầy đủ kiến trúc 3D Low-Poly (Kho Hàng `0M
 Vào **Creator Hub → Monetization**, tạo đủ 6 mục dưới đây (nhớ tích bật **`Regional Pricing`** để tối ưu doanh thu toàn cầu) rồi ghi lại **ID dạng số**:
 
 ### A. 3 Gamepasses (`Monetization → Passes`)
-| Khóa trong code | Tên gợi ý | Giá gợi ý | ID thật của bạn |
+| Khóa trong code | Tên Tiếng Anh Global trên Store | Giá gợi ý | ID thật của bạn |
 | :--- | :--- | :---: | :--- |
-| `JetpackSavePass` | Balô Phản Lực Cứu Nguy `[Q]` | `99–149 Robux` | `________________` |
-| `GoldenRopeVIP` | Dây Thừng Vàng VIP (`x1.5 Xu`) | `149–199 Robux` | `________________` |
-| `HeavyHelmetPass` | Mũ Bảo Hộ Chống Văng (`-40%` lực hất) | `69–99 Robux` | `________________` |
+| `JetpackSavePass` | Emergency Jetpack `[Q]` | `99–149 Robux` | `________________` |
+| `GoldenRopeVIP` | Golden VIP Rope (`x1.5 Coins`) | `149–199 Robux` | `________________` |
+| `HeavyHelmetPass` | Heavy Safety Helmet (`-40% Knockback`) | `69–99 Robux` | `________________` |
 
 ### B. 3 Developer Products (`Monetization → Developer Products`)
-| Khóa trong code | Tên gợi ý | Giá gợi ý | ID thật của bạn |
+| Khóa trong code | Tên Tiếng Anh Global trên Store | Giá gợi ý | ID thật của bạn |
 | :--- | :--- | :---: | :--- |
-| `TrollBananaPack` | Gói +3 Lượt Sóng Đẩy Bạn Bè `[G]` | `19–29 Robux` | `________________` |
-| `InstantCrateShield` | Khiên Bất Tử 10s & Hàn 100% Thùng | `25–39 Robux` | `________________` |
-| `HelicopterSkipStage` | Trực Thăng Cẩu Đội Qua Trạm `100M` | `49–69 Robux` | `________________` |
+| `TrollBananaPack` | +3 Troll Shove Shockwaves `[G]` | `19–29 Robux` | `________________` |
+| `InstantCrateShield` | 100% Repair & 10s Invincible Shield | `25–39 Robux` | `________________` |
+| `HelicopterSkipStage` | Helicopter Airlift (Skip Stage) | `49–69 Robux` | `________________` |
 
 ### C. 4 Badges chính thức *(Tùy chọn — `Engagement → Badges`)*
 | Khóa trong `GameConfig.ACHIEVEMENTS` | Mô tả | Badge ID *(để `0` nếu chưa tạo)* |

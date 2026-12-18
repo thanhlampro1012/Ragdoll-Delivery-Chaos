@@ -4,7 +4,7 @@
 
 local GameConfig = {}
 
-GameConfig.UPDATE_TITLE = "Update 1.3 - Biến Thể Đèo, Vệt Chạy 3D & Kho Hàng 0M"
+GameConfig.UPDATE_TITLE = "Update 1.3 - Run Modifiers, 3-Tier Graphics & 3D Trails"
 
 -- 1. Thông số đường đèo vận chuyển 500M (3 studs = 1.0 Mét hiển thị; Tổng chiều dài = 1,500 studs theo trục -Z)
 GameConfig.STUDS_PER_METER = 3.0
@@ -66,9 +66,9 @@ GameConfig.RUN_MODIFIER_ORDER = { "Normal", "LowGravity", "GoldenRush", "Slipper
 GameConfig.RUN_MODIFIERS = {
 	Normal = {
 		Id = "Normal",
-		DisplayName = "Nắng Chiều Đẹp Trời",
+		DisplayName = "Sunny Sunset",
 		ShortTag = "",
-		Description = "Thời tiết tiêu chuẩn, lý tưởng để phá kỷ lục Speedrun!",
+		Description = "Standard mountain conditions — perfect for breaking Speedrun PBs!",
 		RewardMultiplier = 1.0,
 		Weight = 35,
 		Gravity = 196.2,
@@ -79,9 +79,9 @@ GameConfig.RUN_MODIFIERS = {
 	},
 	LowGravity = {
 		Id = "LowGravity",
-		DisplayName = "Trọng Lực Mặt Trăng",
-		ShortTag = "MẶT TRĂNG x1.25",
-		Description = "Trọng lực giảm mạnh! Nhảy siêu cao & thùng nảy bồng bềnh (+25% Xu)!",
+		DisplayName = "Moon Gravity",
+		ShortTag = "MOON x1.25",
+		Description = "Low gravity! Super high jumps & bouncy cargo (+25% Coins)!",
 		RewardMultiplier = 1.25,
 		Weight = 20,
 		Gravity = 128.0,
@@ -92,9 +92,9 @@ GameConfig.RUN_MODIFIERS = {
 	},
 	GoldenRush = {
 		Id = "GoldenRush",
-		DisplayName = "Giờ Vàng Săn Xu",
-		ShortTag = "GIỜ VÀNG x1.5",
-		Description = "Đợt giao hàng siêu giá trị! Cộng thẳng x1.5 Xu Giao Hàng ở Đích 500M!",
+		DisplayName = "Golden Rush",
+		ShortTag = "GOLD x1.5",
+		Description = "High-value contract! Instant x1.5 Delivery Coins at the 500M Summit!",
 		RewardMultiplier = 1.50,
 		Weight = 15,
 		Gravity = 196.2,
@@ -105,9 +105,9 @@ GameConfig.RUN_MODIFIERS = {
 	},
 	SlipperyChaos = {
 		Id = "SlipperyChaos",
-		DisplayName = "Băng Giá Tràn Đèo",
-		ShortTag = "BĂNG GIÁ x1.35",
-		Description = "Thùng hàng trượt mượt khắp 5 chặng & gió mạnh hơn (+35% Xu)!",
+		DisplayName = "Icy Chaos",
+		ShortTag = "ICE x1.35",
+		Description = "Extra slippery cargo across all 5 stages & stronger wind (+35% Coins)!",
 		RewardMultiplier = 1.35,
 		Weight = 15,
 		Gravity = 196.2,
@@ -118,9 +118,9 @@ GameConfig.RUN_MODIFIERS = {
 	},
 	MeteorShower = {
 		Id = "MeteorShower",
-		DisplayName = "Mưa Thiên Thạch",
-		ShortTag = "THIÊN THẠCH x1.4",
-		Description = "Né vòng tròn đỏ cảnh báo thiên thạch rơi dọc đường đèo (+40% Xu)!",
+		DisplayName = "Meteor Shower",
+		ShortTag = "METEOR x1.4",
+		Description = "Dodge red Neon warning rings from falling meteors (+40% Coins)!",
 		RewardMultiplier = 1.40,
 		Weight = 15,
 		Gravity = 196.2,
@@ -219,7 +219,7 @@ export type CargoTypeSpec = {
 GameConfig.CARGO_TYPES = {
 	{
 		Id = "NitroBarrelCrate",
-		DisplayName = "Thùng Nitro Dễ Nổ",
+		DisplayName = "Explosive Nitro Crate",
 		BaseRewardCoins = 145,
 		MaxIntegrity = 100,
 		Elasticity = 0.18,
@@ -231,7 +231,7 @@ GameConfig.CARGO_TYPES = {
 	},
 	{
 		Id = "CrystalCore",
-		DisplayName = "Lõi Pha Lê Dị Giới",
+		DisplayName = "Alien Crystal Core",
 		BaseRewardCoins = 180,
 		MaxIntegrity = 95,
 		Elasticity = 0.25,
@@ -243,7 +243,7 @@ GameConfig.CARGO_TYPES = {
 	},
 	{
 		Id = "RoyalGoldSafe",
-		DisplayName = "Két Vàng Hoàng Gia",
+		DisplayName = "Royal Gold Safe",
 		BaseRewardCoins = 230,
 		MaxIntegrity = 130,
 		Elasticity = 0.10,
@@ -255,7 +255,7 @@ GameConfig.CARGO_TYPES = {
 	},
 	{
 		Id = "SlimeBioTank",
-		DisplayName = "Bình Slime Đàn Hồi",
+		DisplayName = "Bouncy Slime Tank",
 		BaseRewardCoins = 165,
 		MaxIntegrity = 115,
 		Elasticity = 0.68, -- Nảy tưng tưng đúng chất Bình Slime Đàn Hồi!
@@ -267,7 +267,7 @@ GameConfig.CARGO_TYPES = {
 	},
 	{
 		Id = "TimeBombCrate",
-		DisplayName = "Kiện Hàng Bom Hẹn Giờ",
+		DisplayName = "Time Bomb Cargo",
 		BaseRewardCoins = 260, -- Thưởng cao nhất 260 Xu khi chạy đua hẹn giờ qua từng trạm 100M!
 		MaxIntegrity = 105,
 		Elasticity = 0.22,
@@ -282,11 +282,11 @@ GameConfig.CARGO_TYPES = {
 
 -- 5. Tên 5 Phân Đoạn Địa Hình Vật Lý (0M -> 500M)
 GameConfig.STAGE_ZONES = {
-	{ StartM = 0, EndM = 100, Title = "Chặng 1: Cầu Treo Gió Tạt" },
-	{ StartM = 100, EndM = 200, Title = "Chặng 2: Thung Lũng Búa Đập Vật Lý" },
-	{ StartM = 200, EndM = 300, Title = "Chặng 3: Sàn Băng Trơn & Cầu Kính Vỡ" },
-	{ StartM = 300, EndM = 400, Title = "Chặng 4: Trục Quét Xoay Liên Hoàn" },
-	{ StartM = 400, EndM = 500, Title = "Chặng 5: Dốc Đích Đỉnh Đèo 500M" },
+	{ StartM = 0, EndM = 100, Title = "Stage 1: Windy Rope Bridge" },
+	{ StartM = 100, EndM = 200, Title = "Stage 2: Hammer Valley" },
+	{ StartM = 200, EndM = 300, Title = "Stage 3: Slippery Ice & Glass Bridge" },
+	{ StartM = 300, EndM = 400, Title = "Stage 4: Spinning Sweepers" },
+	{ StartM = 400, EndM = 500, Title = "Stage 5: Summit 500M Ascent" },
 }
 
 -- 6. Cửa Hàng Nâng Cấp Vĩnh Viễn & Tiêu Hao Bằng Xu Giao Hàng (F2P Economy Loop)
@@ -301,31 +301,31 @@ export type UpgradeSpec = {
 GameConfig.UPGRADES = {
 	MagnetGloves = {
 		Id = "MagnetGloves",
-		DisplayName = "Găng Tay Nam Châm (+25% Lực Kéo & Dây Dài)",
+		DisplayName = "Magnet Gloves (+25% Pull & Longer Rope)",
 		CostCoins = 150,
 		IsConsumable = false,
-		Description = "Tăng lực kéo kiện hàng và tăng chiều dài dây thừng an toàn thêm +3.5 studs.",
+		Description = "Boosts pulling force and increases safe rope length by +3.5 studs.",
 	},
 	SpikedBoots = {
 		Id = "SpikedBoots",
-		DisplayName = "Giày Đinh Leo Đèo (+Tốc Chạy & Đứng Dậy 1.25s)",
+		DisplayName = "Spiked Boots (+Speed & 1.25s Recovery)",
 		CostCoins = 220,
 		IsConsumable = false,
-		Description = "Chạy nhanh hơn trên băng trơn và giảm thời gian nằm ngã Ragdoll xuống 1.25s.",
+		Description = "Move faster on slippery ice and recover from ragdoll in 1.25s.",
 	},
 	BubbleWrapPatch = {
 		Id = "BubbleWrapPatch",
-		DisplayName = "Bọc Bong Bóng Chống Sốc (+50% Độ Bền Thùng)",
+		DisplayName = "Bubble Wrap Patch (+50% Crate HP)",
 		CostCoins = 110,
 		IsConsumable = true,
-		Description = "Dán bọc khí hồi ngay +50% Độ Nguyên Vẹn cho kiện hàng đang khiêng.",
+		Description = "Instantly restores +50% Integrity to the active cargo crate.",
 	},
 	LuckyCharm = {
 		Id = "LuckyCharm",
-		DisplayName = "Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)",
+		DisplayName = "Lucky Carrier Charm (+15% Coins Forever)",
 		CostCoins = 600,
 		IsConsumable = false,
-		Description = "Cộng vĩnh viễn +15% Xu Giao Hàng ở mọi Trạm Checkpoint, cứu đồng đội và Đích 500M (cộng dồn VIP!).",
+		Description = "Permanently grants +15% Delivery Coins on every Checkpoint, Rescue & 500M Win (stacks with VIP!).",
 	},
 } :: { [string]: UpgradeSpec }
 
@@ -345,7 +345,7 @@ GameConfig.ROPE_SKIN_ORDER = { "Default", "ElectricCyan", "MagmaOrange", "NeonEm
 GameConfig.ROPE_SKINS = {
 	Default = {
 		Id = "Default",
-		DisplayName = "Dây Thừng Cổ Điển",
+		DisplayName = "Classic Hemp Rope",
 		CostCoins = 0,
 		RequiresVIP = false,
 		ColorStart = Color3.fromRGB(215, 165, 95),
@@ -354,7 +354,7 @@ GameConfig.ROPE_SKINS = {
 	},
 	ElectricCyan = {
 		Id = "ElectricCyan",
-		DisplayName = "Dây Điện Từ Xanh",
+		DisplayName = "Electric Cyan Rope",
 		CostCoins = 180,
 		RequiresVIP = false,
 		ColorStart = Color3.fromRGB(45, 225, 255),
@@ -363,7 +363,7 @@ GameConfig.ROPE_SKINS = {
 	},
 	MagmaOrange = {
 		Id = "MagmaOrange",
-		DisplayName = "Dây Dung Nham Lửa",
+		DisplayName = "Magma Flame Rope",
 		CostCoins = 320,
 		RequiresVIP = false,
 		ColorStart = Color3.fromRGB(255, 110, 25),
@@ -372,7 +372,7 @@ GameConfig.ROPE_SKINS = {
 	},
 	NeonEmerald = {
 		Id = "NeonEmerald",
-		DisplayName = "Dây Ngọc Lục Bảo",
+		DisplayName = "Neon Emerald Rope",
 		CostCoins = 500,
 		RequiresVIP = false,
 		ColorStart = Color3.fromRGB(35, 245, 130),
@@ -381,7 +381,7 @@ GameConfig.ROPE_SKINS = {
 	},
 	GoldenVIP = {
 		Id = "GoldenVIP",
-		DisplayName = "Dây Vàng VIP Hoàng Kim",
+		DisplayName = "Golden VIP Rope",
 		CostCoins = 0,
 		RequiresVIP = true,
 		ColorStart = Color3.fromRGB(255, 215, 55),
@@ -413,21 +413,21 @@ GameConfig.CARRIER_TRAIL_ORDER = {
 GameConfig.CARRIER_TRAILS = {
 	None = {
 		Id = "None",
-		DisplayName = "Tắt Vệt Chạy",
+		DisplayName = "No Trail",
 		CostCoins = 0,
 		ColorStart = Color3.fromRGB(165, 175, 195),
 		ColorEnd = Color3.fromRGB(140, 150, 170),
 	},
 	CloudMist = {
 		Id = "CloudMist",
-		DisplayName = "Vệt Mây Trắng Đỉnh Đèo",
+		DisplayName = "Summit Cloud Trail",
 		CostCoins = 250,
 		ColorStart = Color3.fromRGB(245, 250, 255),
 		ColorEnd = Color3.fromRGB(155, 222, 255),
 	},
 	CyberBolt = {
 		Id = "CyberBolt",
-		DisplayName = "Vệt Tia Chớp Điện Từ",
+		DisplayName = "Cyber Bolt Trail",
 		CostCoins = 450,
 		ColorStart = Color3.fromRGB(45, 245, 255),
 		ColorMid = Color3.fromRGB(70, 155, 255),
@@ -435,7 +435,7 @@ GameConfig.CARRIER_TRAILS = {
 	},
 	SolarFlame = {
 		Id = "SolarFlame",
-		DisplayName = "Vệt Lửa Hoàng Hôn",
+		DisplayName = "Solar Flame Trail",
 		CostCoins = 750,
 		ColorStart = Color3.fromRGB(255, 238, 90),
 		ColorMid = Color3.fromRGB(255, 145, 42),
@@ -443,7 +443,7 @@ GameConfig.CARRIER_TRAILS = {
 	},
 	GalaxyStar = {
 		Id = "GalaxyStar",
-		DisplayName = "Vệt Ngân Hà Tím",
+		DisplayName = "Galaxy Nebula Trail",
 		CostCoins = 1200,
 		ColorStart = Color3.fromRGB(245, 125, 255),
 		ColorMid = Color3.fromRGB(145, 85, 255),
@@ -451,7 +451,7 @@ GameConfig.CARRIER_TRAILS = {
 	},
 	RainbowSummit = {
 		Id = "RainbowSummit",
-		DisplayName = "Vệt Cầu Vồng Huyền Thoại",
+		DisplayName = "Legendary Rainbow Trail",
 		CostCoins = 2000,
 		ColorStart = Color3.fromRGB(255, 85, 95),
 		ColorMid = Color3.fromRGB(95, 245, 155),
@@ -471,17 +471,17 @@ GameConfig.GIFTCODES = {
 	SHIPPER500 = {
 		RewardType = "Coins",
 		Amount = 120,
-		Description = "+120 Xu Giao Hàng",
+		Description = "+120 Delivery Coins",
 	},
 	TROLLBRO = {
 		RewardType = "TrollCharges",
 		Amount = 2,
-		Description = "+2 Lượt Đẩy Bạn Bè [G]",
+		Description = "+2 Troll Shove Charges [G]",
 	},
 	UPDATE11 = {
 		RewardType = "Coins",
 		Amount = 100,
-		Description = "+100 Xu Giao Hàng (Quà Update 1.1)",
+		Description = "+100 Delivery Coins (Update Gift)",
 	},
 } :: { [string]: GiftcodeSpec }
 
@@ -499,24 +499,24 @@ GameConfig.DAILY_QUEST_ORDER = { "Reach300M", "TeamRescueOrWin", "CompleteDelive
 GameConfig.DAILY_QUESTS = {
 	Reach300M = {
 		Id = "Reach300M",
-		Title = "Vượt mốc 300M Đèo Tử Thần",
+		Title = "Reach 300M on Death Pass",
 		Target = 300,
 		RewardCoins = 90,
 		UnitLabel = "M",
 	},
 	TeamRescueOrWin = {
 		Id = "TeamRescueOrWin",
-		Title = "Cứu đồng đội hoặc về đích 500M",
+		Title = "Rescue teammates or finish 500M",
 		Target = 2,
 		RewardCoins = 110,
-		UnitLabel = "lần",
+		UnitLabel = "times",
 	},
 	CompleteDelivery = {
 		Id = "CompleteDelivery",
-		Title = "Hoàn thành 1 chuyến Đỉnh Đèo 500M",
+		Title = "Complete 1 Summit 500M Delivery",
 		Target = 1,
 		RewardCoins = 130,
-		UnitLabel = "chuyến",
+		UnitLabel = "runs",
 	},
 } :: { [string]: DailyQuestSpec }
 
@@ -529,12 +529,12 @@ export type DailyLoginRewardSpec = {
 }
 
 GameConfig.DAILY_LOGIN_REWARDS = {
-	{ Day = 1, Coins = 50, TrollCharges = 0, ShortLabel = "50 Xu" },
-	{ Day = 2, Coins = 75, TrollCharges = 0, ShortLabel = "75 Xu" },
+	{ Day = 1, Coins = 50, TrollCharges = 0, ShortLabel = "50 C" },
+	{ Day = 2, Coins = 75, TrollCharges = 0, ShortLabel = "75 C" },
 	{ Day = 3, Coins = 90, TrollCharges = 1, ShortLabel = "90+1G" },
-	{ Day = 4, Coins = 110, TrollCharges = 0, ShortLabel = "110 Xu" },
-	{ Day = 5, Coins = 140, TrollCharges = 0, ShortLabel = "140 Xu" },
-	{ Day = 6, Coins = 170, TrollCharges = 0, ShortLabel = "170 Xu" },
+	{ Day = 4, Coins = 110, TrollCharges = 0, ShortLabel = "110 C" },
+	{ Day = 5, Coins = 140, TrollCharges = 0, ShortLabel = "140 C" },
+	{ Day = 6, Coins = 170, TrollCharges = 0, ShortLabel = "170 C" },
 	{ Day = 7, Coins = 250, TrollCharges = 2, ShortLabel = "250+2G" },
 } :: { DailyLoginRewardSpec }
 
@@ -553,22 +553,22 @@ GameConfig.CALLOUT_ORDER = { "Callout_Go", "Callout_Stop", "Callout_Help" } :: {
 GameConfig.CALLOUTS = {
 	Callout_Go = {
 		Id = "Callout_Go",
-		ButtonText = "TIẾN!",
-		BubbleText = "KÉO TIẾN LÊN!!",
+		ButtonText = "GO!",
+		BubbleText = "PULL FORWARD!!",
 		Color = Color3.fromRGB(75, 240, 145),
 		Pitch = 1.28,
 	},
 	Callout_Stop = {
 		Id = "Callout_Stop",
-		ButtonText = "DỪNG!",
-		BubbleText = "DỪNG LẠI!! BẪY!!",
+		ButtonText = "WAIT!",
+		BubbleText = "HOLD UP!! TRAP!!",
 		Color = Color3.fromRGB(255, 212, 65),
 		Pitch = 0.94,
 	},
 	Callout_Help = {
 		Id = "Callout_Help",
-		ButtonText = "CỨU!",
-		BubbleText = "CỨU TÔI VỚI!!",
+		ButtonText = "HELP!",
+		BubbleText = "SAVE ME!!",
 		Color = Color3.fromRGB(255, 92, 112),
 		Pitch = 1.55,
 	},
@@ -588,29 +588,29 @@ GameConfig.ACHIEVEMENT_ORDER = { "FirstSummit500M", "StormSurvivor", "GuardianAn
 GameConfig.ACHIEVEMENTS = {
 	FirstSummit500M = {
 		Id = "FirstSummit500M",
-		Title = "Chinh Phục Đỉnh Đèo 500M",
-		Description = "Hoàn thành chuyến giao hàng 500M đầu tiên",
+		Title = "500M Summit Conqueror",
+		Description = "Complete your first 500M Summit delivery",
 		RewardCoins = 100,
 		RobloxBadgeId = 0,
 	},
 	StormSurvivor = {
 		Id = "StormSurvivor",
-		Title = "Vượt Đèo Bão Tố Hardcore",
-		Description = "Giao hàng tới 500M trong Chế Độ Đèo Bão Tố",
+		Title = "Hardcore Storm Survivor",
+		Description = "Finish 500M while Storm Mode is active",
 		RewardCoins = 180,
 		RobloxBadgeId = 0,
 	},
 	GuardianAngel = {
 		Id = "GuardianAngel",
-		Title = "Thiên Thần Quăng Dây",
-		Description = "Kéo cứu đồng đội thoát vực đủ 5 lần",
+		Title = "Rope Rescue Guardian",
+		Description = "Rescue falling teammates 5 times",
 		RewardCoins = 120,
 		RobloxBadgeId = 0,
 	},
 	PerfectShipper = {
 		Id = "PerfectShipper",
-		Title = "Shipper Hoàn Hảo",
-		Description = "Về đích 500M giữ nguyên độ bền thùng >= 80%",
+		Title = "Flawless Delivery",
+		Description = "Finish 500M with >= 80% Crate Integrity",
 		RewardCoins = 120,
 		RobloxBadgeId = 0,
 	},
@@ -618,10 +618,10 @@ GameConfig.ACHIEVEMENTS = {
 
 -- 7. Hệ thống Cấp Bậc Shipper 3D Trên Đầu Nhân Vật
 GameConfig.CARRIER_RANKS = {
-	{ MinDeliveries = 20, Title = "Huyền Thoại Shipper Đèo Tử Thần" },
-	{ MinDeliveries = 8, Title = "Tổ Trưởng Khuân Vác" },
-	{ MinDeliveries = 2, Title = "Shipper Chuyên Nghiệp" },
-	{ MinDeliveries = 0, Title = "Thực Tập Sinh Khuân Vác" },
+	{ MinDeliveries = 20, Title = "Summit Legend Carrier" },
+	{ MinDeliveries = 8, Title = "Elite Squad Captain" },
+	{ MinDeliveries = 2, Title = "Pro Delivery Carrier" },
+	{ MinDeliveries = 0, Title = "Rookie Carrier" },
 }
 
 -- 7B. 3 Cấp Bậc Đồ Họa Tối Ưu Máy Yếu -> 9.5+ Cinematic (Chuyển nóng 1 chạm phía Client, 0 lag spike!)
@@ -650,8 +650,8 @@ GameConfig.GRAPHICS_TIER_ORDER = { "Low", "Medium", "High" } :: { string }
 GameConfig.GRAPHICS_TIERS = {
 	Low = {
 		Id = "Low",
-		ShortLabel = "THẤP",
-		DisplayName = "THẤP (Siêu Mượt 60 FPS — Tối Ưu Máy RAM 2GB)",
+		ShortLabel = "LOW",
+		DisplayName = "LOW (Ultra Smooth 60 FPS — Best for 2GB RAM Phones)",
 		GlobalShadows = false,
 		EnableColorGrade = false,
 		EnableBloom = false,
@@ -669,8 +669,8 @@ GameConfig.GRAPHICS_TIERS = {
 	},
 	Medium = {
 		Id = "Medium",
-		ShortLabel = "VỪA",
-		DisplayName = "VỪA (Cân Bằng Đẹp & Mát Máy Cho Mobile)",
+		ShortLabel = "MED",
+		DisplayName = "MEDIUM (Balanced Visuals & Cool Mobile Performance)",
 		GlobalShadows = true,
 		EnableColorGrade = true,
 		EnableBloom = true,
@@ -688,8 +688,8 @@ GameConfig.GRAPHICS_TIERS = {
 	},
 	High = {
 		Id = "High",
-		ShortLabel = "CAO",
-		DisplayName = "CAO (9.5+ Cinematic: Đổ Bóng, Tuyết, Mây 3D & DOF)",
+		ShortLabel = "HIGH",
+		DisplayName = "HIGH (Cinematic: Shadows, Snowfall, 3D Clouds & DOF)",
 		GlobalShadows = true,
 		EnableColorGrade = true,
 		EnableBloom = true,

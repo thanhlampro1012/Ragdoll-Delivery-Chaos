@@ -130,10 +130,10 @@ local function refreshLeaderstats(player: Player, prof: CarrierProfile)
 			bestM.Value = math.floor(prof.BestMeters)
 		end
 
-		local coins = ls:FindFirstChild("Xu Giao Hang") :: IntValue?
+		local coins = ls:FindFirstChild("Coins") :: IntValue?
 		if not coins then
 			local c = Instance.new("IntValue")
-			c.Name = "Xu Giao Hang"
+			c.Name = "Coins"
 			c.Parent = ls
 			coins = c
 		end

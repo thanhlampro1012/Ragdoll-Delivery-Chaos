@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
 local ServerFolder = script.Parent :: Instance
@@ -71,7 +72,7 @@ function RagdollManager.RefreshCarrierBadge(player: Player)
 		return
 	end
 
-	local title = "Thực Tập Sinh Khuân Vác"
+	local title = "Rookie Carrier"
 	for _, r in ipairs(GameConfig.CARRIER_RANKS) do
 		if prof.DeliveriesCompleted >= r.MinDeliveries then
 			title = r.Title
@@ -314,8 +315,9 @@ end
 function RagdollManager.TryUseJetpack(player: Player)
 	local prof = DataManager.GetProfile(player)
 	if not prof or not prof.HasJetpackPass then
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Unlock [Emergency Jetpack] in the Shop to blast back onto the bridge every 9s!",
 			"Mở khóa [Balô Phản Lực Cứu Nguy] trong Shop để bay vọt thoát vực mỗi 9 giây!",
 			Color3.fromRGB(255, 195, 80)
 		)
@@ -325,8 +327,9 @@ function RagdollManager.TryUseJetpack(player: Player)
 	local now = os.clock()
 	if lastJetpackClock[player] and (now - lastJetpackClock[player]) < GameConfig.RAGDOLL.JetpackCooldownSeconds then
 		local waitSec = math.ceil(GameConfig.RAGDOLL.JetpackCooldownSeconds - (now - lastJetpackClock[player]))
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Jetpack recharging (" .. tostring(waitSec) .. "s)!",
 			"Balô Phản Lực đang nạp nhiên liệu (" .. tostring(waitSec) .. "s)!",
 			Color3.fromRGB(130, 215, 255)
 		)
@@ -351,8 +354,9 @@ function RagdollManager.TryUseJetpack(player: Player)
 		else 0
 	local boostVec = Vector3.new(lateralRecoverX, GameConfig.RAGDOLL.JetpackUpwardImpulse, GameConfig.RAGDOLL.JetpackForwardBoost)
 	RagdollManager.SendClientPush(player, "Jetpack", boostVec, 0)
-	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+	Locale.SendBanner(
 		player,
+		"EMERGENCY JETPACK ACTIVATED! Blasting back onto the bridge!",
 		"PHẢN LỰC CỨU NGUY KÍCH HOẠT! Bay vọt trở lại mặt cầu!",
 		Color3.fromRGB(95, 235, 255)
 	)
@@ -361,8 +365,9 @@ end
 function RagdollManager.TryTrollShoveFriends(player: Player)
 	local prof = DataManager.GetProfile(player)
 	if not prof or prof.TrollCharges <= 0 then
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Out of Troll Shoves! Grab more in the Shop for hilarious ragdoll moments!",
 			"Đã hết lượt Đẩy Trêu Bạn! Mua thêm trong Shop để tạo pha ngã Ragdoll cười bể bụng!",
 			Color3.fromRGB(255, 185, 85)
 		)
@@ -372,8 +377,9 @@ function RagdollManager.TryTrollShoveFriends(player: Player)
 	local now = os.clock()
 	if lastTrollClock[player] and (now - lastTrollClock[player]) < GameConfig.RAGDOLL.TrollCooldownSeconds then
 		local remain = math.ceil(GameConfig.RAGDOLL.TrollCooldownSeconds - (now - lastTrollClock[player]))
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Wait " .. tostring(remain) .. "s before your next Troll Shockwave!",
 			"Chờ thêm " .. tostring(remain) .. "s để tung Sóng Đẩy tiếp!",
 			Color3.fromRGB(215, 160, 255)
 		)
@@ -407,8 +413,9 @@ function RagdollManager.TryTrollShoveFriends(player: Player)
 	end
 
 	if not hitAny then
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"No teammates within 14 studs (Charge NOT consumed)!",
 			"Chưa có đồng đội nào đứng gần trong bán kính 14 studs (Chưa bị trừ lượt)!",
 			Color3.fromRGB(255, 200, 95)
 		)
@@ -451,7 +458,8 @@ function RagdollManager.TryTrollShoveFriends(player: Player)
 	tw:Play()
 	Debris:AddItem(ring, 1.5)
 
-	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+	Locale.BroadcastBanner(
+		player.DisplayName .. " unleashed a TROLL SHOCKWAVE sending teammates flying!",
 		player.DisplayName .. " vừa tung SÓNG ĐẨY TRÊU BẠN làm đồng đội ngã lăn quay!",
 		Color3.fromRGB(220, 95, 255)
 	)

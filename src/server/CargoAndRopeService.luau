@@ -11,7 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
-local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+local Locale = require(Shared:WaitForChild("Locale"))
 
 local ServerFolder = script.Parent :: Instance
 local DataManager = require(ServerFolder:WaitForChild("DataManager"))
@@ -241,13 +241,21 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	end
 	local shownCoins = math.floor(baseReward * DataManager.ComputeCoinMultiplier(rescuer))
 
-	local streakTag = if runRescueCount >= 2 then string.format("Chuỗi x%d: ", runRescueCount) else ""
-	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+	local streakTagEn = if runRescueCount >= 2 then string.format("Streak x%d: ", runRescueCount) else ""
+	local streakTagVi = if runRescueCount >= 2 then string.format("Chuỗi x%d: ", runRescueCount) else ""
+	Locale.BroadcastBanner(
+		string.format(
+			"%s CLUTCH RESCUED %s from the cliff! (%s+%d Delivery Coins!)",
+			rescuer.DisplayName,
+			target.DisplayName,
+			streakTagEn,
+			shownCoins
+		),
 		string.format(
 			"%s vừa QUĂNG DÂY KÉO CỨU %s thoát vực cực đỉnh! (%s+%d Xu Giao Hàng!)",
 			rescuer.DisplayName,
 			target.DisplayName,
-			streakTag,
+			streakTagVi,
 			shownCoins
 		),
 		Color3.fromRGB(65, 245, 215)
@@ -257,9 +265,10 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 		task.delay(2.5, function()
 			if rescuer.Parent == Players then
 				local ach = GameConfig.ACHIEVEMENTS.GuardianAngel
-				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+				Locale.SendBanner(
 					rescuer,
-					string.format("MỞ KHÓA HUY HIỆU [%s]! Thưởng +%d Xu Giao Hàng!", ach.Title, ach.RewardCoins),
+					string.format("ACHIEVEMENT UNLOCKED [%s]! Bonus +%d Coins!", ach.Title, ach.RewardCoins),
+					string.format("MỞ KHÓA HUY HIỆU [%s]! Thưởng +%d Xu Giao Hàng!", Locale.AchievementTitle("GuardianAngel", "vi"), ach.RewardCoins),
 					Color3.fromRGB(255, 220, 75)
 				)
 			end
@@ -267,8 +276,9 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	elseif completedQuest then
 		task.delay(2.6, function()
 			if rescuer.Parent == Players then
-				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+				Locale.SendBanner(
 					rescuer,
+					"DAILY QUEST COMPLETE! Open [QUESTS] to claim your Delivery Coins!",
 					"HOÀN THÀNH NHIỆM VỤ NGÀY! Mở bảng [NHIỆM VỤ] để nhận thưởng Xu Giao Hàng!",
 					Color3.fromRGB(95, 245, 145)
 				)
@@ -300,7 +310,7 @@ local function updateTeammateRescuePrompts(now: number)
 				if not rec then
 					local prompt = Instance.new("ProximityPrompt")
 					prompt.Name = "TeammateRescuePrompt"
-					prompt.ActionText = "Kéo Cứu Đồng Đội!"
+					prompt.ActionText = "Rescue Teammate!"
 					prompt.ObjectText = plr.DisplayName
 					prompt.HoldDuration = 0
 					prompt.MaxActivationDistance = GameConfig.RESCUE.MaxActivationDistance
@@ -451,8 +461,9 @@ function CargoAndRopeService.ToggleTether(player: Player)
 	end
 
 	if deliveryFinished then
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Cargo already reached 500M! Waiting for the next contract at 0M...",
 			"Chuyến hàng đã về đích 500M! Chờ kiện hàng mới xuất kho tại Trạm 0M...",
 			Color3.fromRGB(115, 230, 255)
 		)
@@ -472,8 +483,9 @@ function CargoAndRopeService.ToggleTether(player: Player)
 	end
 
 	if (root.Position - crate.Position).Magnitude > 18 then
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Move closer to the Cargo Crate (within 18 studs) and press [R] to hook!",
 			"Hãy tiến lại gần Kiện Hàng (dưới 18 studs) rồi bấm [R] để móc dây khiêng!",
 			Color3.fromRGB(255, 200, 85)
 		)
@@ -481,8 +493,9 @@ function CargoAndRopeService.ToggleTether(player: Player)
 	end
 
 	if CargoAndRopeService.CountCarriers() >= GameConfig.MAX_CARRIERS_PER_CRATE then
-		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+		Locale.SendBanner(
 			player,
+			"Cargo crate already has the max 4 carriers hooked!",
 			"Kiện hàng đã đủ tối đa 4 người khiêng!",
 			Color3.fromRGB(255, 165, 75)
 		)
@@ -535,7 +548,8 @@ function CargoAndRopeService.ToggleTether(player: Player)
 	local spec = GameConfig.CARGO_TYPES[cargoTypeIndex]
 	if spec and spec.FuseSeconds and not bombFuseArmed then
 		bombFuseArmed = true
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+		Locale.BroadcastBanner(
+			string.format("TIME BOMB ARMED (%ds)! Reach the next 100M Checkpoint to reset the fuse!", math.floor(bombFuseRemaining)),
 			string.format("BOM HẸN GIỜ ĐÃ KÍCH HOẠT (%ds)! Kéo nhanh qua Trạm 100M kế tiếp để nạp lại giờ!", math.floor(bombFuseRemaining)),
 			Color3.fromRGB(255, 95, 115)
 		)
@@ -730,12 +744,12 @@ function CargoAndRopeService.SpawnCrateAtCurrentCheckpoint(advanceCargoType: boo
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.TextColor3 = Color3.fromRGB(255, 230, 120)
-	lbl.Text = string.format("%s\nĐộ Bền: %d%%", spec.DisplayName, 100)
+	lbl.Text = string.format("%s\nIntegrity: %d%%", spec.DisplayName, 100)
 	lbl.Parent = bb
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "TetherCratePrompt"
-	prompt.ActionText = "Móc / Tháo Dây Khiêng [R]"
+	prompt.ActionText = "Hook / Unhook Rope [R]"
 	prompt.ObjectText = spec.DisplayName
 	prompt.HoldDuration = 0.15
 	prompt.MaxActivationDistance = 15
@@ -793,29 +807,29 @@ local function updateCrateBillboard()
 		local newTextColor: Color3
 		local newBgColor: Color3
 		local fuseTag = if isTimeBomb and not deliveryFinished
-			then string.format(" | BOM: %ds", math.max(0, math.ceil(bombFuseRemaining)))
+			then string.format(" | BOMB: %ds", math.max(0, math.ceil(bombFuseRemaining)))
 			else ""
 
 		if deliveryFinished then
-			newText = string.format("%s\nĐÃ GIAO ĐỈNH ĐÈO 500M!", spec.DisplayName)
+			newText = string.format("%s\n500M SUMMIT DELIVERED!", spec.DisplayName)
 			newTextColor = Color3.fromRGB(95, 250, 145)
 			newBgColor = Color3.fromRGB(18, 52, 34)
 		elseif shielded then
-			newText = string.format("%s [KHIÊN BẤT TỬ]\nĐộ Bền: %d%%%s", spec.DisplayName, pct, fuseTag)
+			newText = string.format("%s [SHIELDED]\nIntegrity: %d%%%s", spec.DisplayName, pct, fuseTag)
 			newTextColor = Color3.fromRGB(95, 245, 255)
 			newBgColor = Color3.fromRGB(16, 42, 54)
 		elseif pct <= 25 or bombUrgent then
 			local flashOn = (math.floor(now * 4) % 2) == 0
 			newText = if bombUrgent
 				then string.format(
-					"%s (%d/4 Người)\nNỔ SAU %ds! ĐỘ BỀN: %d%%!",
+					"%s (%d/4 Crew)\nBOOM IN %ds! HP: %d%%!",
 					spec.DisplayName,
 					CargoAndRopeService.CountCarriers(),
 					math.max(0, math.ceil(bombFuseRemaining)),
 					pct
 				)
 				else string.format(
-					"%s (%d/4 Người)\nNGUY HIỂM: %d%%%s!",
+					"%s (%d/4 Crew)\nDANGER: %d%%%s!",
 					spec.DisplayName,
 					CargoAndRopeService.CountCarriers(),
 					pct,
@@ -825,7 +839,7 @@ local function updateCrateBillboard()
 			newBgColor = if flashOn then Color3.fromRGB(138, 28, 28) else Color3.fromRGB(52, 18, 22)
 		elseif pct <= 50 then
 			newText = string.format(
-				"%s (%d/4 Người)\nĐộ Bền: %d%%%s",
+				"%s (%d/4 Crew)\nIntegrity: %d%%%s",
 				spec.DisplayName,
 				CargoAndRopeService.CountCarriers(),
 				pct,
@@ -835,7 +849,7 @@ local function updateCrateBillboard()
 			newBgColor = Color3.fromRGB(36, 28, 22)
 		else
 			newText = string.format(
-				"%s (%d/4 Người)\nĐộ Bền: %d%%%s",
+				"%s (%d/4 Crew)\nIntegrity: %d%%%s",
 				spec.DisplayName,
 				CargoAndRopeService.CountCarriers(),
 				pct,
@@ -857,7 +871,7 @@ local function updateCrateBillboard()
 	end
 end
 
-local function explodeAndRespawnAtCheckpoint(reasonMsg: string)
+local function explodeAndRespawnAtCheckpoint(reasonEn: string, reasonVi: string)
 	local crate = cratePart
 	if not crate then
 		return
@@ -884,8 +898,9 @@ local function explodeAndRespawnAtCheckpoint(reasonMsg: string)
 		end
 	end
 
-	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-		reasonMsg .. string.format(" Đã cấp kiện hàng mới tại Trạm %dM!", currentCheckpointIdx * 100),
+	Locale.BroadcastBanner(
+		reasonEn .. string.format(" Fresh crate spawned at %dM Checkpoint!", currentCheckpointIdx * 100),
+		reasonVi .. string.format(" Đã cấp kiện hàng mới tại Trạm %dM!", currentCheckpointIdx * 100),
 		Color3.fromRGB(255, 95, 75)
 	)
 	CargoAndRopeService.SpawnCrateAtCurrentCheckpoint(false)
@@ -955,8 +970,9 @@ function CargoAndRopeService.AirLiftToNextCheckpoint(): boolean
 		if questDone then
 			task.delay(2.6, function()
 				if plr.Parent == Players then
-					RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+					Locale.SendBanner(
 						plr,
+						"300M DAILY QUEST COMPLETE! Open [QUESTS] to claim +90 Coins!",
 						"HOÀN THÀNH NHIỆM VỤ VƯỢT 300M! Mở bảng [NHIỆM VỤ] nhận +90 Xu!",
 						Color3.fromRGB(95, 245, 145)
 					)
@@ -1024,7 +1040,10 @@ function CargoAndRopeService.ApplyDamageToCrate(amount: number)
 	currentIntegrity = math.max(0, currentIntegrity - amount)
 	updateCrateBillboard()
 	if currentIntegrity <= 0 then
-		explodeAndRespawnAtCheckpoint("BÙM! Kiện hàng đã vỡ tung vì va đập quá mạnh!")
+		explodeAndRespawnAtCheckpoint(
+			"BOOM! Cargo shattered from heavy impact!",
+			"BÙM! Kiện hàng đã vỡ tung vì va đập quá mạnh!"
+		)
 	end
 end
 
@@ -1057,7 +1076,8 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			local cpOrigin = getCheckpointSpawnPos(currentCheckpointIdx)
 			if (crate.Position - cpOrigin).Magnitude > 12.0 then
 				bombFuseArmed = true
-				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+				Locale.BroadcastBanner(
+					string.format("TIME BOMB ARMED (%ds)! Reach the next 100M Checkpoint to reset the fuse!", math.floor(bombFuseRemaining)),
 					string.format("BOM HẸN GIỜ ĐÃ KÍCH HOẠT (%ds)! Kéo nhanh qua Trạm 100M kế tiếp để nạp lại giờ!", math.floor(bombFuseRemaining)),
 					Color3.fromRGB(255, 95, 115)
 				)
@@ -1071,7 +1091,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 				playDetached3DSound(GameConfig.SOUNDS.RopeSnap, crate.Position, 0.55)
 			end
 			if bombFuseRemaining <= 0 then
-				explodeAndRespawnAtCheckpoint("BÙM! Kiện Hàng Bom Hẹn Giờ đã phát nổ vì hết giờ!")
+				explodeAndRespawnAtCheckpoint(
+					"BOOM! Time Bomb Cargo ran out of time!",
+					"BÙM! Kiện Hàng Bom Hẹn Giờ đã phát nổ vì hết giờ!"
+				)
 				crate = cratePart
 				if not crate then
 					return false, 0, {}
@@ -1095,7 +1118,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 
 	-- 1. Kiểm tra kiện hàng rơi xuống vực hoặc kẹt ngoài mép / dưới gầm cầu (tự cứu sạch sau 3.5s, chống softlock!)
 	if (not deliveryFinished) and crate.Position.Y < GameConfig.CRATE.VoidFallY then
-		explodeAndRespawnAtCheckpoint("KIỆN HÀNG ĐÃ RƠI XUỐNG VỰC ĐÈO!")
+		explodeAndRespawnAtCheckpoint(
+			"CARGO FELL INTO THE CANYON!",
+			"KIỆN HÀNG ĐÃ RƠI XUỐNG VỰC ĐÈO!"
+		)
 		crate = cratePart
 		if not crate then
 			return false, 0, {}
@@ -1107,7 +1133,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			crateStuckTimer += dt
 			if crateStuckTimer >= 3.5 then
 				crateStuckTimer = 0
-				explodeAndRespawnAtCheckpoint("KIỆN HÀNG BỊ KẸT NGOÀI MÉP CẦU!")
+				explodeAndRespawnAtCheckpoint(
+					"CARGO STUCK OFF THE BRIDGE!",
+					"KIỆN HÀNG BỊ KẸT NGOÀI MÉP CẦU!"
+				)
 				crate = cratePart
 				if not crate then
 					return false, 0, {}
@@ -1159,8 +1188,9 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			if dist3D > (rec.MaxLength + GameConfig.ROPE_SNAP_OVERSTRETCH) then
 				CargoAndRopeService.DetachPlayer(plr)
 				playDetached3DSound(GameConfig.SOUNDS.RopeSnap, crate.Position, 0.8)
-				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+				Locale.SendBanner(
 					plr,
+					"Rope snapped from overstretching! Get close and press [R] to re-hook!",
 					"Dây thừng bị kéo quá căng nên đã tuột chốt! Lại gần kiện hàng bấm [R] để móc lại!",
 					Color3.fromRGB(255, 175, 75)
 				)
@@ -1325,7 +1355,15 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 				local milestoneMeters = cpMeters
 				task.delay(2.6, function()
 					if targetPlr.Parent == Players then
-						local msg = if achievedMilestone and achievedQuest
+						local msgEn = if achievedMilestone and achievedQuest
+							then string.format(
+								"NEW RECORD %dM (+%d Coins) & 300M QUEST DONE! Open [QUESTS] for +90 Coins!",
+								milestoneMeters,
+								milestoneBonus
+							)
+							elseif achievedQuest then "300M DAILY QUEST COMPLETE! Open [QUESTS] to claim +90 Coins!"
+							else string.format("NEW PERSONAL RECORD: %dM! Bonus +%d Delivery Coins!", milestoneMeters, milestoneBonus)
+						local msgVi = if achievedMilestone and achievedQuest
 							then string.format(
 								"KỶ LỤC %dM (+%d Xu) & HOÀN THÀNH NHIỆM VỤ 300M! Mở [NHIỆM VỤ] nhận +90 Xu!",
 								milestoneMeters,
@@ -1333,9 +1371,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 							)
 							elseif achievedQuest then "HOÀN THÀNH NHIỆM VỤ VƯỢT 300M! Mở bảng [NHIỆM VỤ] nhận +90 Xu!"
 							else string.format("KỶ LỤC CÁ NHÂN MỚI: %dM! Thưởng thêm +%d Xu Giao Hàng!", milestoneMeters, milestoneBonus)
-						RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+						Locale.SendBanner(
 							targetPlr,
-							msg,
+							msgEn,
+							msgVi,
 							if achievedQuest then Color3.fromRGB(95, 245, 145) else Color3.fromRGB(255, 224, 95)
 						)
 					end
@@ -1345,7 +1384,8 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 				DataManager.MarkOnboardingStep(plr, 3) -- Bước 3: ReachedCheckpoint100M
 			end
 		end
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+		Locale.BroadcastBanner(
+			string.format("CHECKPOINT %dM UNLOCKED! Squad earned +%d Delivery Coins!", cpMeters, cpBonus),
 			string.format("ĐÃ LƯU TRẠM CHECKPOINT %dM! Cả đội nhận +%d Xu Giao Hàng!", cpMeters, cpBonus),
 			Color3.fromRGB(95, 225, 255)
 		)
@@ -1385,9 +1425,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 
 	updateCrateBillboard()
 
+	local stageIdx = 1
 	local stageTitle = GameConfig.STAGE_ZONES[1].Title
-	for _, st in ipairs(GameConfig.STAGE_ZONES) do
+	for i, st in ipairs(GameConfig.STAGE_ZONES) do
 		if meters >= st.StartM and meters <= st.EndM then
+			stageIdx = i
 			stageTitle = st.Title
 			break
 		end
@@ -1396,10 +1438,12 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 	local snap = {
 		Meters = meters,
 		TargetMeters = GameConfig.TARGET_DISTANCE_M,
+		CargoId = spec.Id,
 		CargoName = spec.DisplayName,
 		IntegrityPct = math.clamp(math.floor((currentIntegrity / maxIntegrity) * 100), 0, 100),
 		CarriersCount = if justWon then winCarriers else validCarriers,
 		CheckpointMeters = currentCheckpointIdx * 100,
+		StageIndex = stageIdx,
 		StageTitle = stageTitle,
 		BaseReward = spec.BaseRewardCoins,
 		BombSeconds = if spec.FuseSeconds then math.max(0, math.ceil(bombFuseRemaining)) else nil,

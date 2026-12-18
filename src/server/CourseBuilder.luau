@@ -296,7 +296,7 @@ local function buildBouncePads(bounceFolder: Folder)
 		lbl.Font = Enum.Font.GothamBlack
 		lbl.TextScaled = true
 		lbl.TextColor3 = Color3.fromRGB(255, 235, 85)
-		lbl.Text = "BẬT NHẢY >>"
+		lbl.Text = "BOUNCE >>"
 		lbl.Parent = bb
 	end
 end
@@ -372,7 +372,7 @@ local function buildDepotLeaderboardBoard(staticFolder: Folder)
 	header.Font = Enum.Font.GothamBlack
 	header.TextSize = 24
 	header.TextColor3 = Color3.fromRGB(255, 222, 85)
-	header.Text = "BẢNG VINH DANH SHIPPER ĐỈNH ĐÈO 500M"
+	header.Text = "SUMMIT 500M CARRIER LEADERBOARD"
 	header.Parent = rootFrame
 
 	local subHeader = Instance.new("TextLabel")
@@ -383,7 +383,7 @@ local function buildDepotLeaderboardBoard(staticFolder: Folder)
 	subHeader.Font = Enum.Font.GothamBold
 	subHeader.TextSize = 14
 	subHeader.TextColor3 = Color3.fromRGB(135, 215, 255)
-	subHeader.Text = "TOP 5 TRONG PHÒNG  •  CHUYẾN 500M & KỶ LỤC SPEEDRUN"
+	subHeader.Text = "TOP 5 IN SERVER  •  500M DELIVERIES & SPEEDRUN PB"
 	subHeader.Parent = rootFrame
 
 	local colBar = Instance.new("Frame")
@@ -407,10 +407,10 @@ local function buildDepotLeaderboardBoard(staticFolder: Folder)
 		l.Parent = colBar
 	end
 
-	addHeaderCell("HẠNG", 8, 56, Enum.TextXAlignment.Center)
-	addHeaderCell("SHIPPER", 72, 286, Enum.TextXAlignment.Left)
-	addHeaderCell("CHUYẾN 500M", 364, 128, Enum.TextXAlignment.Center)
-	addHeaderCell("KỶ LỤC", 498, 102, Enum.TextXAlignment.Right)
+	addHeaderCell("RANK", 8, 56, Enum.TextXAlignment.Center)
+	addHeaderCell("CARRIER", 72, 286, Enum.TextXAlignment.Left)
+	addHeaderCell("500M WINS", 364, 128, Enum.TextXAlignment.Center)
+	addHeaderCell("RECORD", 498, 102, Enum.TextXAlignment.Right)
 
 	local rowsFolder = Instance.new("Frame")
 	rowsFolder.Name = "RowsContainer"
@@ -465,7 +465,7 @@ local function buildDepotLeaderboardBoard(staticFolder: Folder)
 		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		nameLbl.RichText = true
 		nameLbl.TextColor3 = Color3.fromRGB(150, 165, 190)
-		nameLbl.Text = "Đang chờ Shipper..."
+		nameLbl.Text = "Waiting for Carrier..."
 		nameLbl.Parent = row
 
 		local delivLbl = Instance.new("TextLabel")
@@ -519,7 +519,7 @@ function CourseBuilder.UpdateDepotLeaderboard(courseFolder: Folder, entries: { L
 				local nameColor = if entry.IsVIP
 					then Color3.fromRGB(255, 240, 175)
 					else Color3.fromRGB(235, 242, 255)
-				local delivText = string.format("%d chuyến", entry.DeliveriesCompleted)
+				local delivText = string.format("%d wins", entry.DeliveriesCompleted)
 				local hasSpeedrun = entry.BestRunSeconds ~= nil and entry.BestRunSeconds > 0
 				local metersText = if hasSpeedrun and entry.BestRunSeconds
 					then formatSpeedrunTime(entry.BestRunSeconds)
@@ -550,8 +550,8 @@ function CourseBuilder.UpdateDepotLeaderboard(courseFolder: Folder, entries: { L
 			else
 				local mutedColor = Color3.fromRGB(130, 145, 170)
 				if nameLbl then
-					if nameLbl.Text ~= "Đang chờ Shipper..." then
-						nameLbl.Text = "Đang chờ Shipper..."
+					if nameLbl.Text ~= "Waiting for Carrier..." then
+						nameLbl.Text = "Waiting for Carrier..."
 					end
 					if nameLbl.TextColor3 ~= mutedColor then
 						nameLbl.TextColor3 = mutedColor
@@ -861,7 +861,7 @@ local function buildMountainScenery(sceneryFolder: Folder)
 		Color3.fromRGB(218, 62, 48),
 		Enum.Material.SmoothPlastic
 	)
-	attachSign(depotBeam, "SHIPPER EXPRESS — ĐÈO TỬ THẦN 500M!", Color3.fromRGB(165, 34, 26))
+	attachSign(depotBeam, "SHIPPER EXPRESS — 500M DEATH PASS!", Color3.fromRGB(165, 34, 26))
 	addWedge(
 		"DepotRoof_L",
 		Vector3.new(4.4, 3.6, 17),
@@ -1224,13 +1224,13 @@ local function buildStormModeConsole(staticFolder: Folder)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.TextColor3 = Color3.fromRGB(145, 230, 255)
-	lbl.Text = "ĐÈO BÃO TỐ: TẮT\nGiữ [E] để bật Hardcore x1.5 Xu!"
+	lbl.Text = "STORM MODE: OFF\nHold [E] for Hardcore x1.5 Coins!"
 	lbl.Parent = bb
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ToggleStormModePrompt"
-	prompt.ActionText = "Bật / Tắt Đèo Bão Tố (x1.5 Xu)"
-	prompt.ObjectText = "Trụ Bão Tố Hardcore"
+	prompt.ActionText = "Toggle Storm Mode (x1.5 Coins)"
+	prompt.ObjectText = "Hardcore Storm Beacon"
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
@@ -1281,13 +1281,13 @@ local function buildCargoSelectorConsole(staticFolder: Folder)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.TextColor3 = Color3.fromRGB(255, 228, 115)
-	lbl.Text = "HỢP ĐỒNG KIỆN HÀNG\nBấm [E] để đổi 5 loại kiện!"
+	lbl.Text = "CARGO CONTRACT\nPress [E] to swap 5 Cargo Types!"
 	lbl.Parent = bb
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ToggleCargoTypePrompt"
-	prompt.ActionText = "Đổi Loại Kiện Hàng (5 Loại)"
-	prompt.ObjectText = "Trụ Chọn Hợp Đồng"
+	prompt.ActionText = "Swap Cargo Type (5 Types)"
+	prompt.ObjectText = "Cargo Contract Console"
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 13
 	prompt.RequiresLineOfSight = false
@@ -1304,8 +1304,8 @@ function CourseBuilder.UpdateCargoSelectorSign(courseFolder: Folder, spec: GameC
 	local sign = holo:FindFirstChild("CargoSelectorSign")
 	local lbl = if sign then sign:FindFirstChild("SignText") :: TextLabel? else nil
 	if lbl then
-		local fuseInfo = if spec.FuseSeconds then string.format(" | BOM %ds", math.floor(spec.FuseSeconds)) else ""
-		lbl.Text = string.format("ĐANG CHỌN: %s\nThưởng gốc: %d Xu%s", spec.DisplayName, spec.BaseRewardCoins, fuseInfo)
+		local fuseInfo = if spec.FuseSeconds then string.format(" | BOMB %ds", math.floor(spec.FuseSeconds)) else ""
+		lbl.Text = string.format("ACTIVE CARGO: %s\nBase Reward: %d Coins%s", spec.DisplayName, spec.BaseRewardCoins, fuseInfo)
 	end
 end
 
@@ -1361,8 +1361,8 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 		local lbl = if sign then sign:FindFirstChild("SignText") :: TextLabel? else nil
 		if lbl then
 			lbl.Text = if enabled
-				then "ĐÈO BÃO TỐ: ĐANG BẬT!\n(Gió & Đá Mạnh Hơn | x1.5 Xu!)"
-				else "ĐÈO BÃO TỐ: TẮT\nGiữ [E] để bật Hardcore x1.5 Xu!"
+				then "STORM MODE: ACTIVE!\n(Stronger Wind & Boulders | x1.5 Coins!)"
+				else "STORM MODE: OFF\nHold [E] for Hardcore x1.5 Coins!"
 			lbl.BackgroundColor3 = if enabled then Color3.fromRGB(74, 22, 86) else Color3.fromRGB(22, 34, 54)
 			lbl.TextColor3 = if enabled then Color3.fromRGB(255, 210, 255) else Color3.fromRGB(145, 230, 255)
 		end
@@ -1670,7 +1670,7 @@ function CourseBuilder.BuildCourse(forceRebuild: boolean?): Folder
 	})
 	attachSign(
 		glassBannerAnchor,
-		"CẦU KÍNH VỠ (UPDATE 1.1) - CHẠY LIÊN TỤC ĐỪNG DỪNG!",
+		"CRACKING GLASS BRIDGE — KEEP RUNNING, DON'T STOP!",
 		Color3.fromRGB(22, 82, 118)
 	)
 
@@ -1771,7 +1771,7 @@ function CourseBuilder.BuildCourse(forceRebuild: boolean?): Folder
 		})
 		attachSign(
 			arch,
-			if isFinish then "ĐÍCH 500M - TRẠM GIAO HÀNG ĐỈNH ĐÈO!" else string.format("TRẠM LƯU %dM (CHECKPOINT #%d)", meters, cpIdx),
+			if isFinish then "FINISH 500M — SUMMIT DELIVERY STATION!" else string.format("CHECKPOINT %dM (#%d)", meters, cpIdx),
 			if isFinish then Color3.fromRGB(25, 120, 55) else Color3.fromRGB(30, 65, 115)
 		)
 		buildCheckpointLanterns(checkpointsFolder, cpIdx, cpZ, isFinish)

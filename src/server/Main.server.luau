@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
 local ServerFolder = script.Parent :: Instance
@@ -44,8 +45,9 @@ if stormPrompt then
 			return
 		end
 		if not CargoAndRopeService.CanToggleStormMode() then
-			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+			Locale.SendBanner(
 				player,
+				"Storm Mode can only be toggled while Cargo is at the 0M Depot (under 25M)!",
 				"Chỉ được bật / tắt Đèo Bão Tố khi Kiện Hàng còn ở Trạm 0M (dưới 25M)!",
 				Color3.fromRGB(255, 190, 85)
 			)
@@ -56,7 +58,10 @@ if stormPrompt then
 		local nextEnabled = not HazardDirector.IsStormMode()
 		HazardDirector.SetStormMode(nextEnabled)
 		CourseBuilder.ApplyAtmosphereForRun(courseFolder, nextEnabled, HazardDirector.GetActiveRunModifier().Id)
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+		Locale.BroadcastBanner(
+			if nextEnabled
+				then player.DisplayName .. " ENABLED STORM MODE! Stronger Wind & Boulders — x1.5 Coins at 500M!"
+				else player.DisplayName .. " switched back to Normal Pass Mode.",
 			if nextEnabled
 				then player.DisplayName .. " đã BẬT CHẾ ĐỘ ĐÈO BÃO TỐ! Gió & Đá mạnh hơn — Thưởng x1.5 Xu ở Đích 500M!"
 				else player.DisplayName .. " đã chuyển về Chế Độ Đèo Thường.",
@@ -76,8 +81,9 @@ if cargoPrompt then
 		end
 		local okSwap, newSpec = CargoAndRopeService.CycleCargoTypeAtDepot()
 		if not okSwap then
-			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+			Locale.SendBanner(
 				player,
+				"Cargo Type can only be swapped while at the 0M Depot (under 25M)!",
 				"Chỉ được đổi loại kiện hàng khi Kiện Hàng đang nằm tại Trạm 0M (dưới 25M)!",
 				Color3.fromRGB(255, 190, 85)
 			)
@@ -86,16 +92,26 @@ if cargoPrompt then
 
 		lastCargoSwapClock = now
 		CourseBuilder.UpdateCargoSelectorSign(courseFolder, newSpec)
-		local fuseHint = if newSpec.FuseSeconds
+		local fuseHintEn = if newSpec.FuseSeconds
+			then string.format(" (%ds fuse per 100M!)", math.floor(newSpec.FuseSeconds))
+			else ""
+		local fuseHintVi = if newSpec.FuseSeconds
 			then string.format(" (Hẹn giờ %ds mỗi 100M!)", math.floor(newSpec.FuseSeconds))
 			else ""
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+		Locale.BroadcastBanner(
 			string.format(
-				"%s đã đổi hợp đồng sang [%s] — Thưởng gốc %d Xu%s!",
+				"%s swapped contract to [%s] — Base %d Coins%s!",
 				player.DisplayName,
 				newSpec.DisplayName,
 				newSpec.BaseRewardCoins,
-				fuseHint
+				fuseHintEn
+			),
+			string.format(
+				"%s đã đổi hợp đồng sang [%s] — Thưởng gốc %d Xu%s!",
+				player.DisplayName,
+				Locale.CargoName(newSpec.Id, "vi"),
+				newSpec.BaseRewardCoins,
+				fuseHintVi
 			),
 			Color3.fromRGB(255, 225, 105)
 		)
@@ -151,6 +167,7 @@ end)
 -- 2. Xử lý phím thao tác nhanh từ HUD (Nối dây [R], Jetpack [Q], Đẩy Bạn [G], Hô Hiệu Co-op & Đồng bộ)
 local lastActionClock: { [Player]: number } = {}
 local lastSyncReqClock: { [Player]: number } = {}
+local lastLangClock: { [Player]: number } = {}
 
 RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(player: Player, action: any)
 	if typeof(action) ~= "string" or #action > 32 then
@@ -165,6 +182,13 @@ RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(play
 		end
 		lastSyncReqClock[player] = now
 		MonetizationService.SyncPerks(player)
+		return
+	elseif action == "SetLang_en" or action == "SetLang_vi" then
+		if lastLangClock[player] and (now - lastLangClock[player]) < 0.25 then
+			return
+		end
+		lastLangClock[player] = now
+		player:SetAttribute("Lang", if action == "SetLang_vi" then "vi" else "en")
 		return
 	elseif GameConfig.CALLOUTS[action] ~= nil then
 		RagdollManager.ShowQuickCallout(player, action)
@@ -197,9 +221,10 @@ local function onPlayerAdded(player: Player)
 	DataManager.MarkOnboardingStep(player, 1) -- Bước 1: JoinedDepot
 	refreshDepotLeaderboard()
 
-	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+	Locale.SendBanner(
 		player,
-		"CHÀO MỪNG " .. GameConfig.UPDATE_TITLE .. "! Nhập mã [UPDATE11] trong Shop nhận ngay +100 Xu!",
+		"WELCOME TO " .. Locale.UpdateTitle("en") .. "! Redeem [UPDATE11] in Shop for +100 Coins!",
+		"CHÀO MỪNG " .. Locale.UpdateTitle("vi") .. "! Nhập mã [UPDATE11] trong Shop nhận ngay +100 Xu!",
 		Color3.fromRGB(255, 225, 105)
 	)
 
@@ -219,10 +244,13 @@ local function onPlayerAdded(player: Player)
 				if rootObj and rootObj:IsA("BasePart") then
 					local cpMeters = CargoAndRopeService.TryPlacePlayerAtActiveCheckpoint(player)
 					if cpMeters > 0 then
-						local msg = if joinedNow
+						local msgEn = if joinedNow
+							then string.format("Squad is at %dM — Teleported you straight to your team! (Code: UPDATE11)", cpMeters)
+							else string.format("Respawned at Checkpoint %dM with your squad!", cpMeters)
+						local msgVi = if joinedNow
 							then string.format("Đội đang ở Trạm %dM — Đã đưa bạn tới sát đồng đội! (Mã quà: UPDATE11)", cpMeters)
 							else string.format("Đã hồi sinh tại Trạm Checkpoint %dM cùng đồng đội!", cpMeters)
-						RemotesInit.GetEvent("GameBannerAlert"):FireClient(player, msg, Color3.fromRGB(115, 230, 255))
+						Locale.SendBanner(player, msgEn, msgVi, Color3.fromRGB(115, 230, 255))
 					end
 				end
 				MonetizationService.SyncPerks(player)
@@ -244,6 +272,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	lastActionClock[player] = nil
 	lastSyncReqClock[player] = nil
+	lastLangClock[player] = nil
 	CargoAndRopeService.CleanupPlayer(player)
 	RagdollManager.CleanupPlayer(player)
 	HazardDirector.CleanupPlayer(player)
@@ -303,29 +332,36 @@ RunService.Heartbeat:Connect(function(dt: number)
 			DataManager.UpdateDailyQuestProgress(plr, "TeamRescueOrWin", 1, false)
 			DataManager.UpdateDailyQuestProgress(plr, "CompleteDelivery", 1, false)
 
-			local unlockedNames: { string } = {}
+			local unlockedIds: { string } = {}
 			local achBonusCoins = 0
 			if DataManager.UnlockAchievement(plr, "FirstSummit500M") then
-				table.insert(unlockedNames, GameConfig.ACHIEVEMENTS.FirstSummit500M.Title)
+				table.insert(unlockedIds, "FirstSummit500M")
 				achBonusCoins += GameConfig.ACHIEVEMENTS.FirstSummit500M.RewardCoins
 			end
 			if isStorm and DataManager.UnlockAchievement(plr, "StormSurvivor") then
-				table.insert(unlockedNames, GameConfig.ACHIEVEMENTS.StormSurvivor.Title)
+				table.insert(unlockedIds, "StormSurvivor")
 				achBonusCoins += GameConfig.ACHIEVEMENTS.StormSurvivor.RewardCoins
 			end
 			if isPerfect and DataManager.UnlockAchievement(plr, "PerfectShipper") then
-				table.insert(unlockedNames, GameConfig.ACHIEVEMENTS.PerfectShipper.Title)
+				table.insert(unlockedIds, "PerfectShipper")
 				achBonusCoins += GameConfig.ACHIEVEMENTS.PerfectShipper.RewardCoins
 			end
-			if #unlockedNames > 0 then
+			if #unlockedIds > 0 then
 				local targetPlr = plr
-				local joined = table.concat(unlockedNames, ", ")
+				local idsCopy = unlockedIds
 				local bonusSum = achBonusCoins
 				task.delay(3.2, function()
 					if targetPlr.Parent == Players then
-						RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+						local enNames: { string } = {}
+						local viNames: { string } = {}
+						for _, aId in ipairs(idsCopy) do
+							table.insert(enNames, Locale.AchievementTitle(aId, "en"))
+							table.insert(viNames, Locale.AchievementTitle(aId, "vi"))
+						end
+						Locale.SendBanner(
 							targetPlr,
-							string.format("MỞ KHÓA HUY HIỆU [%s]! Nhận thêm +%d Xu!", joined, bonusSum),
+							string.format("ACHIEVEMENT UNLOCKED [%s]! Bonus +%d Coins!", table.concat(enNames, ", "), bonusSum),
+							string.format("MỞ KHÓA HUY HIỆU [%s]! Nhận thêm +%d Xu!", table.concat(viNames, ", "), bonusSum),
 							Color3.fromRGB(255, 220, 75)
 						)
 					end
@@ -338,13 +374,15 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 			summaryEvent:FireClient(plr, {
 				Action = "Show",
-				CargoName = tostring(snap.CargoName or "Kiện Hàng Đỉnh Đèo"),
+				CargoId = tostring(snap.CargoId or ""),
+				CargoName = tostring(snap.CargoName or "Summit Cargo"),
 				CarriersCount = activeCarriers,
 				CoopMultiplier = coopMult,
 				TotalReward = actualCoins,
 				BaseTeamReward = totalReward,
 				HasVIP = isVIP,
 				IsStormMode = isStorm,
+				ModifierId = activeMod.Id,
 				ModifierName = activeMod.DisplayName,
 				ModifierTag = activeMod.ShortTag,
 				ModifierMultiplier = modMult,
@@ -361,23 +399,34 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 		refreshDepotLeaderboard()
 
-		local bonusTags = ""
+		local bonusTagsEn = ""
+		local bonusTagsVi = ""
 		if isStorm then
-			bonusTags ..= " + Bão Tố x1.5"
+			bonusTagsEn ..= " + Storm x1.5"
+			bonusTagsVi ..= " + Bão Tố x1.5"
 		end
 		if modMult > 1.0 and activeMod.ShortTag ~= "" then
-			bonusTags ..= " + " .. activeMod.ShortTag
+			bonusTagsEn ..= " + " .. activeMod.ShortTag
+			bonusTagsVi ..= " + " .. Locale.ModifierShortTag(activeMod.Id, "vi")
 		end
 		if isPerfect then
-			bonusTags ..= " + Hoàn Hảo +20%"
+			bonusTagsEn ..= " + Flawless +20%"
+			bonusTagsVi ..= " + Hoàn Hảo +20%"
 		end
 
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+		Locale.BroadcastBanner(
+			string.format(
+				"500M SUMMIT DELIVERY COMPLETE! +%d Coins (Co-op x%.2f%s)! Next contract in %ds...",
+				totalReward,
+				coopMult,
+				bonusTagsEn,
+				GameConfig.INTERMISSION_SECONDS
+			),
 			string.format(
 				"GIAO HÀNG ĐỈNH ĐÈO 500M THÀNH CÔNG! Nhận +%d Xu (Co-op x%.2f%s)! Chuyến mới sau %ds...",
 				totalReward,
 				coopMult,
-				bonusTags,
+				bonusTagsVi,
 				GameConfig.INTERMISSION_SECONDS
 			),
 			Color3.fromRGB(90, 245, 140)
@@ -394,16 +443,22 @@ RunService.Heartbeat:Connect(function(dt: number)
 			resettingNextContract = false
 			summaryEvent:FireAllClients({ Action = "Hide" })
 			if nextMod.Id ~= "Normal" then
-				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+				Locale.BroadcastBanner(
 					string.format(
-						"CHUYẾN MỚI TẠI TRẠM 0M — BIẾN THỂ [%s]: %s",
+						"NEW RUN AT 0M — MODIFIER [%s]: %s",
 						nextMod.DisplayName,
 						nextMod.Description
+					),
+					string.format(
+						"CHUYẾN MỚI TẠI TRẠM 0M — BIẾN THỂ [%s]: %s",
+						Locale.ModifierName(nextMod.Id, "vi"),
+						Locale.ModifierDesc(nextMod.Id, "vi")
 					),
 					nextMod.Color
 				)
 			else
-				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+				Locale.BroadcastBanner(
+					"NEW CARGO READY AT 0M DEPOT! Press [R] to hook your rope and climb!",
 					"KIỆN HÀNG MỚI ĐÃ XUẤT KHO TẠI TRẠM 0M! Cùng móc dây [R] và khiêng lên đèo!",
 					Color3.fromRGB(115, 230, 255)
 				)

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
 local ServerFolder = script.Parent :: Instance
@@ -218,7 +219,8 @@ local function spawnRollingBoulder(now: number)
 	playDetachedSoundAt(GameConfig.SOUNDS.RagdollBonk, boulder.Position, 0.75, 0.55)
 	if (now - lastBoulderBannerClock) >= bCfg.BannerAlertCooldown then
 		lastBoulderBannerClock = now
-		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+		Locale.BroadcastBanner(
+			"WATCH OUT! ROLLING BOULDERS FROM 500M SUMMIT! Dodge Left / Mid / Right lanes!",
 			"CẨN THẬN! ĐÁ TẢNG LĂN TỪ ĐỈNH ĐÈO 500M! Né làn trái / giữa / phải!",
 			Color3.fromRGB(255, 165, 75)
 		)
@@ -635,7 +637,8 @@ function HazardDirector.Step(dt: number)
 
 	windTimer += dt
 	local nextDir = -windDirection
-	local nextSide = if nextDir > 0 then "PHẢI" else "TRÁI"
+	local nextSideEn = if nextDir > 0 then "RIGHT" else "LEFT"
+	local nextSideVi = if nextDir > 0 then "PHẢI" else "TRÁI"
 
 	if not windWarnedThisCycle and windTimer >= windWarnAtSec then
 		windWarnedThisCycle = true
@@ -653,10 +656,14 @@ function HazardDirector.Step(dt: number)
 		end
 		if anyoneNearWind then
 			RemotesInit.GetEvent("WindAlertEvent"):FireAllClients("Warn", nextDir, 2.0)
-			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+			Locale.BroadcastBanner(
+				(if stormModeActive then "[STORM] " else "WARNING: ")
+					.. "Strong mountain wind blowing "
+					.. nextSideEn
+					.. " in 2s! Lean the opposite way!",
 				(if stormModeActive then "[BÃO TỐ] " else "CẢNH BÁO: ")
 					.. "Gió đèo sắp thổi tạt mạnh sang bên "
-					.. nextSide
+					.. nextSideVi
 					.. " sau 2 giây! Nép sang mép ngược lại!",
 				if stormModeActive then Color3.fromRGB(245, 130, 255) else Color3.fromRGB(255, 220, 95)
 			)
@@ -667,7 +674,8 @@ function HazardDirector.Step(dt: number)
 		windTimer = 0
 		windWarnedThisCycle = false
 		windDirection = -windDirection
-		local gustSide = if windDirection > 0 then "PHẢI" else "TRÁI"
+		local gustSideEn = if windDirection > 0 then "RIGHT" else "LEFT"
+		local gustSideVi = if windDirection > 0 then "PHẢI" else "TRÁI"
 
 		local anyoneHitByWind = false
 		local soundOrigin: Vector3? = nil
@@ -704,10 +712,14 @@ function HazardDirector.Step(dt: number)
 		end
 
 		if anyoneHitByWind then
-			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+			Locale.BroadcastBanner(
+				(if stormModeActive then "[STORM] " else "")
+					.. "MOUNTAIN WIND GUST PUSHING "
+					.. gustSideEn
+					.. "! Hold onto your rope!",
 				(if stormModeActive then "[BÃO TỐ] " else "")
 					.. "GIÓ ĐÈO TẠT MẠNH SANG BÊN "
-					.. gustSide
+					.. gustSideVi
 					.. "! Ghì chặt dây thừng!",
 				if stormModeActive then Color3.fromRGB(235, 145, 255) else Color3.fromRGB(145, 225, 255)
 			)

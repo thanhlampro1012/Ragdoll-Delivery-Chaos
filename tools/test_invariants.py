@@ -299,7 +299,7 @@ def test_hud_zindex_and_mobile_width(hud: str, mon: str, errors: list[str]) -> N
             errors.append(f"[SYNC] MonetizationService.SyncPerks thieu truong '{sync_field}' cho DeliveryHUD")
 
 
-def test_production_hardening(gc: str, cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, fx: str, errors: list[str]) -> None:
+def test_production_hardening(gc: str, loc: str, cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, fx: str, errors: list[str]) -> None:
     # 1. DataManager phai dung UpdateAsync thay vi SetAsync de chong ghi de mat tien trinh khi rejoin
     if "storeRef:UpdateAsync(" not in dm:
         errors.append("[DATA] DataManager.SavePlayer chua dung UpdateAsync an toan!")
@@ -369,10 +369,28 @@ def test_production_hardening(gc: str, cb: str, dm: str, ms: str, rm: str, hd: s
     if "GraphicsTierBtn" not in hud or "cycleGraphicsTier" not in hud:
         errors.append("[GRAPHICS] DeliveryHUD thieu nut doi 3 cap bac do hoa GraphicsTierBtn!")
 
+    # 8. Song ngu Quoc te (EN mac dinh Global + VI tu nhan dien + nut doi nong EN/VI)
+    for fn_name in ("GetPlayerLang", "GetClientLang", "SendBanner", "BroadcastBanner"):
+        if f"function Locale.{fn_name}(" not in loc:
+            errors.append(f"[I18N] Locale.luau thieu ham '{fn_name}' cho da ngon ngu Global!")
+    if "LanguageToggleBtn" not in hud or "applyStaticLocalization()" not in hud:
+        errors.append("[I18N] DeliveryHUD thieu nut chuyen ngon ngu LanguageToggleBtn hoac applyStaticLocalization!")
+    if '"SetLang_en"' not in ms or '"SetLang_vi"' not in ms:
+        errors.append("[I18N] Main.server thieu dong bo ngon ngu SetLang_en / SetLang_vi!")
+    if 'c.Name = "Coins"' not in dm or 'WaitForChild("Coins"' not in hud:
+        errors.append("[I18N] DataManager va DeliveryHUD chua dong bo ten leaderstats Quoc te 'Coins'!")
+    for legacy_vi in ("BẢNG VINH DANH", "TRẠM LƯU ", "ĐỔI KIỆN HÀNG"):
+        if legacy_vi in cb:
+            errors.append(f"[I18N] CourseBuilder.luau con sot nhan 3D tieng Viet cung '{legacy_vi}'!")
+    leaked_hud_defaults = re.findall(r'^\s*[A-Za-z0-9_.]+\.Text\s*=\s*"[^"\n]*[À-ỹ][^"\n]*"\s*$', hud, re.M)
+    if leaked_hud_defaults:
+        errors.append(f"[I18N] DeliveryHUD con {len(leaked_hud_defaults)} nhan .Text mac dinh tieng Viet chua boc L(en, vi)!")
+
 
 def main() -> int:
     errors: list[str] = []
     gc = read_text("src/shared/GameConfig.luau")
+    loc = read_text("src/shared/Locale.luau")
     cb = read_text("src/server/CourseBuilder.luau")
     cs = read_text("src/server/CargoAndRopeService.luau")
     hd = read_text("src/server/HazardDirector.luau")
@@ -390,7 +408,7 @@ def main() -> int:
         (test_config_integrity, (gc, errors)),
         (test_server_memory_cleanup, (errors,)),
         (test_hud_zindex_and_mobile_width, (hud, mon, errors)),
-        (test_production_hardening, (gc, cb, dm, ms, rm, hd, hud, fx, errors)),
+        (test_production_hardening, (gc, loc, cb, dm, ms, rm, hd, hud, fx, errors)),
     ):
         try:
             test_fn(*args)

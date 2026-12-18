@@ -15,7 +15,13 @@ local playerGui = localPlayer:WaitForChild("PlayerGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+
+local currentLang: Locale.LangCode = Locale.GetClientLang()
+local function L(enText: string, viText: string): string
+	return if currentLang == "vi" then viText else enText
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "RagdollDeliveryHUD"
@@ -92,25 +98,39 @@ topStroke.Parent = topBar
 
 local headerLbl = Instance.new("TextLabel")
 headerLbl.Position = UDim2.fromOffset(12, 5)
-headerLbl.Size = UDim2.new(1, -134, 0, 25)
+headerLbl.Size = UDim2.new(1, -166, 0, 25)
 headerLbl.BackgroundTransparency = 1
 headerLbl.Font = Enum.Font.GothamBold
 headerLbl.TextColor3 = Color3.fromRGB(255, 225, 105)
-headerLbl.Text = "ĐỘ CAO: 0 / 500M  |  Chặng 1: Cầu Treo Gió Tạt"
+headerLbl.Text = L("0 / 500M  |  Stage 1: Windy Rope Bridge", "ĐỘ CAO: 0 / 500M  |  Chặng 1: Cầu Treo Gió Tạt")
 headerLbl.Parent = topBar
 clampAutoText(headerLbl, 9, 14)
 
--- Nút Đổi Đồ Họa 3 Cấp Bậc (THẤP / VỪA / CAO) ngay cạnh [?], phím tắt PC [V]
+-- Nút Chuyển Ngôn Ngữ Quốc Tế (EN / VI) ngay trên TopBar
+local btnLang = Instance.new("TextButton")
+btnLang.Name = "LanguageToggleBtn"
+btnLang.AnchorPoint = Vector2.new(1, 0)
+btnLang.Position = UDim2.new(1, -118, 0, 6)
+btnLang.Size = UDim2.fromOffset(28, 22)
+btnLang.BackgroundColor3 = Color3.fromRGB(58, 72, 118)
+btnLang.Font = Enum.Font.GothamBlack
+btnLang.TextSize = 10
+btnLang.TextColor3 = Color3.fromRGB(240, 246, 255)
+btnLang.Text = if currentLang == "vi" then "VI" else "EN"
+btnLang.Parent = topBar
+addCorner(btnLang, 6)
+
+-- Nút Đổi Đồ Họa 3 Cấp Bậc (LOW/MED/HIGH | THẤP/VỪA/CAO) ngay cạnh [?], phím tắt PC [V]
 local btnGraphics = Instance.new("TextButton")
 btnGraphics.Name = "GraphicsTierBtn"
 btnGraphics.AnchorPoint = Vector2.new(1, 0)
 btnGraphics.Position = UDim2.new(1, -74, 0, 6)
-btnGraphics.Size = UDim2.fromOffset(42, 22)
+btnGraphics.Size = UDim2.fromOffset(40, 22)
 btnGraphics.BackgroundColor3 = Color3.fromRGB(42, 118, 148)
 btnGraphics.Font = Enum.Font.GothamBlack
 btnGraphics.TextSize = 10
 btnGraphics.TextColor3 = Color3.fromRGB(238, 248, 255)
-btnGraphics.Text = "VỪA"
+btnGraphics.Text = Locale.GraphicsShort("Medium", currentLang)
 btnGraphics.Parent = topBar
 addCorner(btnGraphics, 6)
 
@@ -138,7 +158,7 @@ btnMuteSfx.BackgroundColor3 = Color3.fromRGB(38, 92, 68)
 btnMuteSfx.Font = Enum.Font.GothamBlack
 btnMuteSfx.TextSize = 10
 btnMuteSfx.TextColor3 = Color3.fromRGB(220, 255, 232)
-btnMuteSfx.Text = "LOA"
+btnMuteSfx.Text = L("ON", "LOA")
 btnMuteSfx.Parent = topBar
 addCorner(btnMuteSfx, 6)
 
@@ -236,13 +256,26 @@ Workspace.DescendantAdded:Connect(function(inst: Instance)
 	end
 end)
 
+local function syncAudioButtonLabel()
+	if audioMode == 0 then
+		btnMuteSfx.Text = L("ON", "LOA")
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(38, 92, 68)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(220, 255, 232)
+	elseif audioMode == 1 then
+		btnMuteSfx.Text = "SFX"
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(48, 86, 138)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(215, 238, 255)
+	else
+		btnMuteSfx.Text = L("OFF", "TẮT")
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(132, 46, 52)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(255, 215, 215)
+	end
+end
+
 btnMuteSfx.Activated:Connect(function()
 	audioMode = (audioMode + 1) % 3
 	isSfxMuted = (audioMode == 2)
 	if audioMode == 0 then
-		btnMuteSfx.Text = "LOA"
-		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(38, 92, 68)
-		btnMuteSfx.TextColor3 = Color3.fromRGB(220, 255, 232)
 		for snd, entry in pairs(mutedSounds) do
 			entry.Conn:Disconnect()
 			if snd.Parent then
@@ -252,20 +285,15 @@ btnMuteSfx.Activated:Connect(function()
 		table.clear(mutedSounds)
 		playUiFeedback(1.5, 0.18)
 	elseif audioMode == 1 then
-		btnMuteSfx.Text = "SFX"
-		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(48, 86, 138)
-		btnMuteSfx.TextColor3 = Color3.fromRGB(215, 238, 255)
 		playUiFeedback(1.3, 0.16)
 	else
-		btnMuteSfx.Text = "TẮT"
-		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(132, 46, 52)
-		btnMuteSfx.TextColor3 = Color3.fromRGB(255, 215, 215)
 		for _, desc in ipairs(Workspace:GetDescendants()) do
 			if desc:IsA("Sound") then
 				muteSingleSound(desc)
 			end
 		end
 	end
+	syncAudioButtonLabel()
 	refreshAmbientWind()
 end)
 
@@ -275,7 +303,7 @@ crateIntegrityLbl.Size = UDim2.fromOffset(156, 30)
 crateIntegrityLbl.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
 crateIntegrityLbl.Font = Enum.Font.GothamBold
 crateIntegrityLbl.TextColor3 = Color3.fromRGB(115, 240, 150)
-crateIntegrityLbl.Text = "THÙNG: 100%"
+crateIntegrityLbl.Text = L("CRATE: 100%", "THÙNG: 100%")
 crateIntegrityLbl.Parent = topBar
 addCorner(crateIntegrityLbl, 7)
 clampAutoText(crateIntegrityLbl, 9, 12)
@@ -287,7 +315,7 @@ crewBonusLbl.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
 crewBonusLbl.Font = Enum.Font.GothamBold
 crewBonusLbl.TextSize = 12
 crewBonusLbl.TextColor3 = Color3.fromRGB(125, 215, 255)
-crewBonusLbl.Text = "KHIÊNG: 0/4 (Trạm: 0M)"
+crewBonusLbl.Text = L("CREW: 0/4 (CP: 0M)", "KHIÊNG: 0/4 (Trạm: 0M)")
 crewBonusLbl.Parent = topBar
 addCorner(crewBonusLbl, 7)
 
@@ -298,7 +326,7 @@ coinsHudLbl.BackgroundColor3 = Color3.fromRGB(44, 38, 24)
 coinsHudLbl.Font = Enum.Font.GothamBold
 coinsHudLbl.TextSize = 12
 coinsHudLbl.TextColor3 = Color3.fromRGB(255, 215, 75)
-coinsHudLbl.Text = "XU: 60"
+coinsHudLbl.Text = L("COINS: 60", "XU: 60")
 coinsHudLbl.Parent = topBar
 addCorner(coinsHudLbl, 7)
 
@@ -390,7 +418,7 @@ windCompassLbl.Font = Enum.Font.GothamBlack
 windCompassLbl.TextSize = 15
 windCompassLbl.TextScaled = false
 windCompassLbl.TextColor3 = Color3.fromRGB(255, 235, 110)
-windCompassLbl.Text = "<<< GIÓ SẮP TẠT TRÁI (2s)"
+windCompassLbl.Text = L("<<< WIND BLOWING LEFT (2s)", "<<< GIÓ SẮP TẠT TRÁI (2s)")
 windCompassLbl.Parent = windCompassFrame
 
 -- 2. Banner Sự Kiện Hài Hước / Cảnh Báo Gió Đèo
@@ -404,7 +432,10 @@ bannerLbl.Font = Enum.Font.GothamBold
 bannerLbl.TextSize = 13
 bannerLbl.TextWrapped = true
 bannerLbl.TextColor3 = Color3.fromRGB(255, 230, 125)
-bannerLbl.Text = "CHÀO MỪNG " .. GameConfig.UPDATE_TITLE .. "! Nhập mã [UPDATE11] nhận +100 Xu & bấm [R] móc dây!"
+bannerLbl.Text = L(
+	"WELCOME TO " .. Locale.UpdateTitle("en") .. "! Redeem [UPDATE11] for +100 Coins & press [R] to hook!",
+	"CHÀO MỪNG " .. Locale.UpdateTitle("vi") .. "! Nhập mã [UPDATE11] nhận +100 Xu & bấm [R] móc dây!"
+)
 bannerLbl.Parent = gui
 addCorner(bannerLbl, 8)
 
@@ -458,10 +489,10 @@ local function makeBtn(idx: number, title: string, bg: Color3): TextButton
 	return b
 end
 
-local btnRope = makeBtn(1, "MÓC DÂY [R]", Color3.fromRGB(215, 140, 35))
-local btnJetpack = makeBtn(2, "PHẢN LỰC [Q]", Color3.fromRGB(45, 140, 195))
-local btnTroll = makeBtn(3, "ĐẨY BẠN (1) [G]", Color3.fromRGB(145, 55, 195))
-local btnShop = makeBtn(4, "CỬA HÀNG", Color3.fromRGB(50, 145, 90))
+local btnRope = makeBtn(1, L("HOOK ROPE [R]", "MÓC DÂY [R]"), Color3.fromRGB(215, 140, 35))
+local btnJetpack = makeBtn(2, L("JETPACK [Q]", "PHẢN LỰC [Q]"), Color3.fromRGB(45, 140, 195))
+local btnTroll = makeBtn(3, L("SHOVE (1) [G]", "ĐẨY BẠN (1) [G]"), Color3.fromRGB(145, 55, 195))
+local btnShop = makeBtn(4, L("SHOP", "CỬA HÀNG"), Color3.fromRGB(50, 145, 90))
 
 -- 3B. Thanh Tiện Ích & Hô Hiệu Co-op 1 Chạm (Rộng 396px khớp cụm đáy, an toàn tuyệt đối cho cảm ứng Mobile!)
 local utilityRow = Instance.new("Frame")
@@ -480,7 +511,7 @@ btnQuests.BackgroundColor3 = Color3.fromRGB(36, 98, 145)
 btnQuests.Font = Enum.Font.GothamBold
 btnQuests.TextSize = 10
 btnQuests.TextColor3 = Color3.fromRGB(255, 255, 255)
-btnQuests.Text = "NHIỆM VỤ (0/3)"
+btnQuests.Text = L("QUESTS (0/3)", "NHIỆM VỤ (0/3)")
 btnQuests.Parent = utilityRow
 addCorner(btnQuests, 8)
 
@@ -492,7 +523,7 @@ btnInvite.BackgroundColor3 = Color3.fromRGB(62, 118, 205)
 btnInvite.Font = Enum.Font.GothamBold
 btnInvite.TextSize = 10
 btnInvite.TextColor3 = Color3.fromRGB(255, 255, 255)
-btnInvite.Text = "MỜI +25%"
+btnInvite.Text = L("INVITE +25%", "MỜI +25%")
 btnInvite.Parent = utilityRow
 addCorner(btnInvite, 8)
 
@@ -513,7 +544,7 @@ for cIdx, cId in ipairs(GameConfig.CALLOUT_ORDER) do
 		cbBtn.Font = Enum.Font.GothamBlack
 		cbBtn.TextSize = 10
 		cbBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		cbBtn.Text = cSpec.ButtonText
+		cbBtn.Text = Locale.CalloutButton(cId, currentLang)
 		cbBtn.Parent = utilityRow
 		addCorner(cbBtn, 8)
 		calloutButtons[cId] = cbBtn
@@ -544,7 +575,7 @@ shopTitle.Font = Enum.Font.GothamBold
 shopTitle.TextSize = 14
 shopTitle.TextXAlignment = Enum.TextXAlignment.Left
 shopTitle.TextColor3 = Color3.fromRGB(255, 220, 105)
-shopTitle.Text = "CỬA HÀNG SHIPPER  |  Số dư: 60 Xu"
+shopTitle.Text = L("CARRIER SHOP  |  Balance: 60 Coins", "CỬA HÀNG SHIPPER  |  Số dư: 60 Xu")
 shopTitle.ZIndex = 9
 shopTitle.Parent = shopModal
 
@@ -579,7 +610,7 @@ codeBox.Font = Enum.Font.GothamBold
 codeBox.TextSize = 12
 codeBox.TextColor3 = Color3.fromRGB(255, 245, 210)
 codeBox.PlaceholderColor3 = Color3.fromRGB(145, 160, 185)
-codeBox.PlaceholderText = "Nhập Giftcode (VD: UPDATE11, SHIPPER500)..."
+codeBox.PlaceholderText = L("Enter Giftcode (e.g. UPDATE11, SHIPPER500)...", "Nhập Giftcode (VD: UPDATE11, SHIPPER500)...")
 codeBox.Text = ""
 codeBox.ClearTextOnFocus = false
 codeBox.ZIndex = 10
@@ -600,7 +631,7 @@ redeemBtn.BackgroundColor3 = Color3.fromRGB(40, 165, 98)
 redeemBtn.Font = Enum.Font.GothamBlack
 redeemBtn.TextSize = 12
 redeemBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-redeemBtn.Text = "NHẬN QUÀ"
+redeemBtn.Text = L("REDEEM", "NHẬN QUÀ")
 redeemBtn.ZIndex = 10
 redeemBtn.Parent = giftcodeRow
 addCorner(redeemBtn, 8)
@@ -643,7 +674,7 @@ local scrollPad = Instance.new("UIPadding")
 scrollPad.PaddingBottom = UDim.new(0, 8)
 scrollPad.Parent = scroll
 
-local function addSectionHeader(title: string)
+local function addSectionHeader(title: string): TextLabel
 	local h = Instance.new("TextLabel")
 	h.Size = UDim2.new(1, -8, 0, 22)
 	h.BackgroundTransparency = 1
@@ -654,6 +685,7 @@ local function addSectionHeader(title: string)
 	h.Text = title
 	h.ZIndex = 9
 	h.Parent = scroll
+	return h
 end
 
 local function addRow(txt: string, bg: Color3, cb: () -> ()): TextButton
@@ -672,29 +704,29 @@ local function addRow(txt: string, bg: Color3, cb: () -> ()): TextButton
 	return b
 end
 
-addSectionHeader("NÂNG CẤP SHIPPER BẰNG XU GIAO HÀNG")
+local secUpgradesHdr = addSectionHeader("")
 
-local rowGloves = addRow("[XU: 150] Găng Tay Nam Châm (+25% Lực Kéo Vĩnh Viễn)", Color3.fromRGB(45, 115, 130), function()
+local rowGloves = addRow("", Color3.fromRGB(45, 115, 130), function()
 	playUiFeedback(1.6, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("MagnetGloves")
 end)
 
-local rowBoots = addRow("[XU: 220] Giày Đinh Leo Đèo (+Tốc Chạy & Đứng Dậy 1.25s)", Color3.fromRGB(65, 120, 75), function()
+local rowBoots = addRow("", Color3.fromRGB(65, 120, 75), function()
 	playUiFeedback(1.6, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("SpikedBoots")
 end)
 
-addRow("[XU: 110] Bọc Bong Bóng Chống Sốc (+50% Độ Bền Thùng)", Color3.fromRGB(95, 95, 145), function()
+local rowBubble = addRow("", Color3.fromRGB(95, 95, 145), function()
 	playUiFeedback(1.55, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("BubbleWrapPatch")
 end)
 
-local rowLuckyCharm = addRow("[XU: 600] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)", Color3.fromRGB(165, 118, 32), function()
+local rowLuckyCharm = addRow("", Color3.fromRGB(165, 118, 32), function()
 	playUiFeedback(1.65, 0.20)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("LuckyCharm")
 end)
 
-addSectionHeader("BỘ SƯU TẬP HIỆU ỨNG DÂY THỪNG CÁ NHÂN")
+local secRopeSkinsHdr = addSectionHeader("")
 
 local ropeSkinButtons: { [string]: TextButton } = {}
 local ropeSkinBgColors: { [string]: Color3 } = {
@@ -708,19 +740,15 @@ local ropeSkinBgColors: { [string]: Color3 } = {
 for _, skinId in ipairs(GameConfig.ROPE_SKIN_ORDER) do
 	local skinSpec = GameConfig.ROPE_SKINS[skinId]
 	if skinSpec then
-		local initLabel = if skinId == "Default"
-			then "[ĐANG DÙNG] " .. skinSpec.DisplayName
-			elseif skinSpec.RequiresVIP then "[VIP] " .. skinSpec.DisplayName .. " (Mở qua Gói VIP)"
-			else string.format("[XU: %d] %s", skinSpec.CostCoins, skinSpec.DisplayName)
 		local targetSkinId = skinId
-		ropeSkinButtons[skinId] = addRow(initLabel, ropeSkinBgColors[skinId] or Color3.fromRGB(65, 85, 110), function()
+		ropeSkinButtons[skinId] = addRow("", ropeSkinBgColors[skinId] or Color3.fromRGB(65, 85, 110), function()
 			playUiFeedback(1.6, 0.18)
 			RemotesInit.GetEvent("RopeSkinRequest"):FireServer(targetSkinId)
 		end)
 	end
 end
 
-addSectionHeader("VỆT CHẠY 3D CÁ NHÂN (CÀY XU DÀI HẠN)")
+local secTrailsHdr = addSectionHeader("")
 
 local trailButtons: { [string]: TextButton } = {}
 local trailBgColors: { [string]: Color3 } = {
@@ -735,40 +763,37 @@ local trailBgColors: { [string]: Color3 } = {
 for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
 	local tSpec = GameConfig.CARRIER_TRAILS[trailId]
 	if tSpec then
-		local initLabel = if trailId == "None"
-			then "[ĐANG DÙNG] " .. tSpec.DisplayName
-			else string.format("[XU: %d] %s", tSpec.CostCoins, tSpec.DisplayName)
 		local targetTrailId = trailId
-		trailButtons[trailId] = addRow(initLabel, trailBgColors[trailId] or Color3.fromRGB(72, 86, 118), function()
+		trailButtons[trailId] = addRow("", trailBgColors[trailId] or Color3.fromRGB(72, 86, 118), function()
 			playUiFeedback(1.68, 0.20)
 			RemotesInit.GetEvent("RopeSkinRequest"):FireServer("Trail:" .. targetTrailId)
 		end)
 	end
 end
 
-addSectionHeader("GÓI HỖ TRỢ & ĐẶC QUYỀN ROBUX")
+local secRobuxHdr = addSectionHeader("")
 
-addRow("[HOT - ROBUX] Nhận +3 Lượt Sóng Đẩy Trêu Bạn Bè [G]", Color3.fromRGB(150, 55, 195), function()
+local rowTrollPack = addRow("", Color3.fromRGB(150, 55, 195), function()
 	RemotesInit.GetEvent("ShopPurchaseRequest"):FireServer("Product", "TrollBananaPack")
 end)
 
-addRow("[ROBUX] Hàn Đầy 100% Thùng & Khiên Bất Tử 10 Giây", Color3.fromRGB(45, 145, 165), function()
+local rowShieldPack = addRow("", Color3.fromRGB(45, 145, 165), function()
 	RemotesInit.GetEvent("ShopPurchaseRequest"):FireServer("Product", "InstantCrateShield")
 end)
 
-addRow("[ROBUX] Trực Thăng Cẩu Đội Tới Trạm 100M Kế Tiếp", Color3.fromRGB(195, 125, 35), function()
+local rowHeliPack = addRow("", Color3.fromRGB(195, 125, 35), function()
 	RemotesInit.GetEvent("ShopPurchaseRequest"):FireServer("Product", "HelicopterSkipStage")
 end)
 
-local rowJetpack = addRow("[PASS] Balô Phản Lực Cứu Nguy [Q] (Thoát Rơi Vực!)", Color3.fromRGB(45, 120, 195), function()
+local rowJetpack = addRow("", Color3.fromRGB(45, 120, 195), function()
 	RemotesInit.GetEvent("ShopPurchaseRequest"):FireServer("Gamepass", "JetpackSavePass")
 end)
 
-local rowVIP = addRow("[PASS] Dây Thừng Vàng VIP (x1.5 Xu & Bảng Tên Vàng)", Color3.fromRGB(185, 140, 30), function()
+local rowVIP = addRow("", Color3.fromRGB(185, 140, 30), function()
 	RemotesInit.GetEvent("ShopPurchaseRequest"):FireServer("Gamepass", "GoldenRopeVIP")
 end)
 
-local rowHelmet = addRow("[PASS] Mũ Bảo Hộ Chống Văng (-40% Lực Hất Búa Đập)", Color3.fromRGB(115, 75, 65), function()
+local rowHelmet = addRow("", Color3.fromRGB(115, 75, 65), function()
 	RemotesInit.GetEvent("ShopPurchaseRequest"):FireServer("Gamepass", "HeavyHelmetPass")
 end)
 
@@ -798,7 +823,7 @@ summaryHeader.Font = Enum.Font.GothamBlack
 summaryHeader.TextSize = 17
 summaryHeader.TextXAlignment = Enum.TextXAlignment.Left
 summaryHeader.TextColor3 = Color3.fromRGB(100, 248, 150)
-summaryHeader.Text = "HỢP ĐỒNG ĐỈNH ĐÈO 500M HOÀN TẤT!"
+summaryHeader.Text = L("500M SUMMIT DELIVERY COMPLETE!", "HỢP ĐỒNG ĐỈNH ĐÈO 500M HOÀN TẤT!")
 summaryHeader.ZIndex = 11
 summaryHeader.Parent = summaryCard
 
@@ -824,7 +849,7 @@ summaryCargoLbl.Size = UDim2.new(1, -28, 0, 34)
 summaryCargoLbl.BackgroundColor3 = Color3.fromRGB(28, 36, 52)
 summaryCargoLbl.Font = Enum.Font.GothamBold
 summaryCargoLbl.TextColor3 = Color3.fromRGB(255, 232, 125)
-summaryCargoLbl.Text = "Kiện hàng đã giao: Thùng Nitro Dễ Nổ"
+summaryCargoLbl.Text = L("Delivered: Volatile Nitro Crate", "Kiện hàng đã giao: Thùng Nitro Dễ Nổ")
 summaryCargoLbl.ZIndex = 11
 summaryCargoLbl.Parent = summaryCard
 addCorner(summaryCargoLbl, 9)
@@ -837,7 +862,7 @@ summaryCoopLbl.BackgroundColor3 = Color3.fromRGB(24, 44, 62)
 summaryCoopLbl.Font = Enum.Font.GothamBold
 summaryCoopLbl.TextWrapped = true
 summaryCoopLbl.TextColor3 = Color3.fromRGB(125, 230, 255)
-summaryCoopLbl.Text = "Móc dây: 1/4 | Co-op x1.00\nThời gian: 00:00.0"
+summaryCoopLbl.Text = L("Crew: 1/4 | Co-op x1.00\nTime: 00:00.0", "Móc dây: 1/4 | Co-op x1.00\nThời gian: 00:00.0")
 summaryCoopLbl.ZIndex = 11
 summaryCoopLbl.Parent = summaryCard
 addCorner(summaryCoopLbl, 9)
@@ -850,7 +875,7 @@ summaryRewardLbl.BackgroundColor3 = Color3.fromRGB(54, 44, 20)
 summaryRewardLbl.Font = Enum.Font.GothamBlack
 summaryRewardLbl.TextWrapped = true
 summaryRewardLbl.TextColor3 = Color3.fromRGB(255, 220, 75)
-summaryRewardLbl.Text = "TỔNG THƯỞNG\n+145 Xu Giao Hàng"
+summaryRewardLbl.Text = L("TOTAL REWARD\n+145 Delivery Coins", "TỔNG THƯỞNG\n+145 Xu Giao Hàng")
 summaryRewardLbl.ZIndex = 11
 summaryRewardLbl.Parent = summaryCard
 addCorner(summaryRewardLbl, 9)
@@ -864,7 +889,7 @@ summaryCrewBox.Font = Enum.Font.GothamBold
 summaryCrewBox.TextSize = 12
 summaryCrewBox.TextWrapped = true
 summaryCrewBox.TextColor3 = Color3.fromRGB(220, 236, 255)
-summaryCrewBox.Text = "THÀNH VIÊN GÓP CÔNG:\n—"
+summaryCrewBox.Text = L("SQUAD CONTRIBUTORS:\n—", "THÀNH VIÊN GÓP CÔNG:\n—")
 summaryCrewBox.ZIndex = 11
 summaryCrewBox.Parent = summaryCard
 addCorner(summaryCrewBox, 9)
@@ -876,7 +901,7 @@ summaryFooterLbl.BackgroundTransparency = 1
 summaryFooterLbl.Font = Enum.Font.GothamBold
 summaryFooterLbl.TextSize = 12
 summaryFooterLbl.TextColor3 = Color3.fromRGB(165, 225, 255)
-summaryFooterLbl.Text = "Đang chuẩn bị kiện hàng mới tại Trạm 0M (10s)..."
+summaryFooterLbl.Text = L("Preparing next cargo at 0M Depot (10s)...", "Đang chuẩn bị kiện hàng mới tại Trạm 0M (10s)...")
 summaryFooterLbl.ZIndex = 11
 summaryFooterLbl.Parent = summaryCard
 
@@ -905,7 +930,7 @@ questTitle.Font = Enum.Font.GothamBlack
 questTitle.TextSize = 14
 questTitle.TextXAlignment = Enum.TextXAlignment.Left
 questTitle.TextColor3 = Color3.fromRGB(125, 232, 255)
-questTitle.Text = "NHIỆM VỤ NGÀY & THÀNH TÍCH HUY HIỆU"
+questTitle.Text = L("DAILY QUESTS, LOGIN & ACHIEVEMENTS", "NHIỆM VỤ NGÀY & THÀNH TÍCH HUY HIỆU")
 questTitle.ZIndex = 9
 questTitle.Parent = questModal
 
@@ -944,7 +969,7 @@ local questScrollPad = Instance.new("UIPadding")
 questScrollPad.PaddingBottom = UDim.new(0, 8)
 questScrollPad.Parent = questScroll
 
-local function addQuestSectionLabel(txt: string, col: Color3)
+local function addQuestSectionLabel(txt: string, col: Color3): TextLabel
 	local h = Instance.new("TextLabel")
 	h.Size = UDim2.new(1, -8, 0, 22)
 	h.BackgroundTransparency = 1
@@ -956,9 +981,10 @@ local function addQuestSectionLabel(txt: string, col: Color3)
 	h.Text = txt
 	h.ZIndex = 9
 	h.Parent = questScroll
+	return h
 end
 
-addQuestSectionLabel("QUÀ ĐIỂM DANH 7 NGÀY (NHẬN XU & LƯỢT ĐẨY BẠN [G])", Color3.fromRGB(255, 222, 85))
+local qSecLoginHdr = addQuestSectionLabel("", Color3.fromRGB(255, 222, 85))
 
 local loginCard = Instance.new("Frame")
 loginCard.Name = "DailyLoginCard"
@@ -976,7 +1002,7 @@ loginHeaderLbl.Font = Enum.Font.GothamBold
 loginHeaderLbl.TextSize = 12
 loginHeaderLbl.TextXAlignment = Enum.TextXAlignment.Left
 loginHeaderLbl.TextColor3 = Color3.fromRGB(255, 232, 130)
-loginHeaderLbl.Text = "Điểm danh liên tiếp: 0 / 7 ngày"
+loginHeaderLbl.Text = L("Daily login streak: 0 / 7 days", "Điểm danh liên tiếp: 0 / 7 ngày")
 loginHeaderLbl.ZIndex = 10
 loginHeaderLbl.Parent = loginCard
 
@@ -989,7 +1015,7 @@ loginClaimBtn.BackgroundColor3 = Color3.fromRGB(42, 178, 96)
 loginClaimBtn.Font = Enum.Font.GothamBlack
 loginClaimBtn.TextSize = 11
 loginClaimBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-loginClaimBtn.Text = "NHẬN NGÀY 1"
+loginClaimBtn.Text = L("CLAIM DAY 1", "NHẬN NGÀY 1")
 loginClaimBtn.ZIndex = 10
 loginClaimBtn.Parent = loginCard
 addCorner(loginClaimBtn, 8)
@@ -1035,7 +1061,7 @@ for dIdx, dSpec in ipairs(GameConfig.DAILY_LOGIN_REWARDS) do
 	dLbl.Font = Enum.Font.GothamBlack
 	dLbl.TextSize = 10
 	dLbl.TextColor3 = Color3.fromRGB(185, 210, 240)
-	dLbl.Text = "N" .. tostring(dSpec.Day)
+	dLbl.Text = L("D", "N") .. tostring(dSpec.Day)
 	dLbl.ZIndex = 11
 	dLbl.Parent = box
 
@@ -1058,9 +1084,10 @@ for dIdx, dSpec in ipairs(GameConfig.DAILY_LOGIN_REWARDS) do
 	}
 end
 
-addQuestSectionLabel("NHIỆM VỤ HÀNG NGÀY (LÀM MỚI MỖI NGÀY)", Color3.fromRGB(135, 220, 255))
+local qSecDailyHdr = addQuestSectionLabel("", Color3.fromRGB(135, 220, 255))
 
 type QuestRowUI = {
+	TitleLbl: TextLabel,
 	ProgressLbl: TextLabel,
 	ClaimBtn: TextButton,
 }
@@ -1097,7 +1124,12 @@ for _, qId in ipairs(GameConfig.DAILY_QUEST_ORDER) do
 		progLbl.TextSize = 11
 		progLbl.TextXAlignment = Enum.TextXAlignment.Left
 		progLbl.TextColor3 = Color3.fromRGB(145, 215, 255)
-		progLbl.Text = string.format("Tiến độ: 0 / %d %s  |  Thưởng: +%d Xu", qSpec.Target, qSpec.UnitLabel, qSpec.RewardCoins)
+		progLbl.Text = string.format(
+			L("Progress: 0 / %d %s  |  Reward: +%d Coins", "Tiến độ: 0 / %d %s  |  Thưởng: +%d Xu"),
+			qSpec.Target,
+			Locale.QuestUnit(qId, currentLang),
+			qSpec.RewardCoins
+		)
 		progLbl.ZIndex = 10
 		progLbl.Parent = card
 
@@ -1110,7 +1142,7 @@ for _, qId in ipairs(GameConfig.DAILY_QUEST_ORDER) do
 		claimBtn.TextSize = 11
 		claimBtn.TextWrapped = true
 		claimBtn.TextColor3 = Color3.fromRGB(220, 230, 245)
-		claimBtn.Text = "ĐANG LÀM"
+		claimBtn.Text = L("IN PROGRESS", "ĐANG LÀM")
 		claimBtn.ZIndex = 10
 		claimBtn.Parent = card
 		addCorner(claimBtn, 8)
@@ -1121,15 +1153,17 @@ for _, qId in ipairs(GameConfig.DAILY_QUEST_ORDER) do
 		end)
 
 		questRowUIs[qId] = {
+			TitleLbl = titleLbl,
 			ProgressLbl = progLbl,
 			ClaimBtn = claimBtn,
 		}
 	end
 end
 
-addQuestSectionLabel("THÀNH TÍCH & HUY HIỆU VĨNH VIỄN (TỰ ĐỘNG THƯỞNG XU)", Color3.fromRGB(255, 220, 95))
+local qSecAchHdr = addQuestSectionLabel("", Color3.fromRGB(255, 220, 95))
 
 type AchievementRowUI = {
+	TitleLbl: TextLabel,
 	DescLbl: TextLabel,
 	StatusLbl: TextLabel,
 }
@@ -1166,7 +1200,7 @@ for _, achId in ipairs(GameConfig.ACHIEVEMENT_ORDER) do
 		aDesc.Font = Enum.Font.GothamMedium
 		aDesc.TextXAlignment = Enum.TextXAlignment.Left
 		aDesc.TextColor3 = Color3.fromRGB(185, 200, 225)
-		aDesc.Text = string.format("%s (+%d Xu)", aSpec.Description, aSpec.RewardCoins)
+		aDesc.Text = string.format("%s (+%d %s)", Locale.AchievementDesc(achId, currentLang), aSpec.RewardCoins, L("Coins", "Xu"))
 		aDesc.ZIndex = 10
 		aDesc.Parent = card
 		clampAutoText(aDesc, 9, 11)
@@ -1179,19 +1213,20 @@ for _, achId in ipairs(GameConfig.ACHIEVEMENT_ORDER) do
 		statusLbl.Font = Enum.Font.GothamBlack
 		statusLbl.TextSize = 11
 		statusLbl.TextColor3 = Color3.fromRGB(175, 190, 215)
-		statusLbl.Text = "CHƯA ĐẠT"
+		statusLbl.Text = L("LOCKED", "CHƯA ĐẠT")
 		statusLbl.ZIndex = 10
 		statusLbl.Parent = card
 		addCorner(statusLbl, 8)
 
 		achievementRowUIs[achId] = {
+			TitleLbl = aTitle,
 			DescLbl = aDesc,
 			StatusLbl = statusLbl,
 		}
 	end
 end
 
-addQuestSectionLabel("HỒ SƠ SHIPPER CÁ NHÂN (LƯU VĨNH VIỄN)", Color3.fromRGB(165, 240, 200))
+local qSecProfileHdr = addQuestSectionLabel("", Color3.fromRGB(165, 240, 200))
 
 local profileCard = Instance.new("Frame")
 profileCard.Name = "ShipperProfileCard"
@@ -1208,7 +1243,7 @@ profileRankLbl.BackgroundTransparency = 1
 profileRankLbl.Font = Enum.Font.GothamBlack
 profileRankLbl.TextXAlignment = Enum.TextXAlignment.Left
 profileRankLbl.TextColor3 = Color3.fromRGB(255, 230, 120)
-profileRankLbl.Text = "Cấp bậc: Thực Tập Sinh Khuân Vác"
+profileRankLbl.Text = L("Rank: ", "Cấp bậc: ") .. Locale.RankTitle(1, currentLang)
 profileRankLbl.ZIndex = 10
 profileRankLbl.Parent = profileCard
 clampAutoText(profileRankLbl, 9, 12)
@@ -1220,7 +1255,7 @@ profileStatsRow.BackgroundTransparency = 1
 profileStatsRow.ZIndex = 10
 profileStatsRow.Parent = profileCard
 
-local function makeStatTile(slotIdx: number, title: string, initVal: string, valCol: Color3): TextLabel
+local function makeStatTile(slotIdx: number, title: string, initVal: string, valCol: Color3): (TextLabel, TextLabel)
 	local box = Instance.new("Frame")
 	box.Position = UDim2.new((slotIdx - 1) * 0.25, 2, 0, 0)
 	box.Size = UDim2.new(0.25, -4, 1, 0)
@@ -1250,13 +1285,13 @@ local function makeStatTile(slotIdx: number, title: string, initVal: string, val
 	vLbl.ZIndex = 11
 	vLbl.Parent = box
 	clampAutoText(vLbl, 9, 13)
-	return vLbl
+	return vLbl, tLbl
 end
 
-local statDeliveriesVal = makeStatTile(1, "CHUYẾN 500M", "0", Color3.fromRGB(110, 245, 155))
-local statBestMetersVal = makeStatTile(2, "KỶ LỤC MÉT", "0M", Color3.fromRGB(125, 225, 255))
-local statBestRunVal = makeStatTile(3, "SPEEDRUN PB", "—", Color3.fromRGB(255, 222, 85))
-local statRescuesVal = makeStatTile(4, "CỨU ĐỒNG ĐỘI", "0", Color3.fromRGB(95, 245, 225))
+local statDeliveriesVal, statDeliveriesTitle = makeStatTile(1, "500M WINS", "0", Color3.fromRGB(110, 245, 155))
+local statBestMetersVal, statBestMetersTitle = makeStatTile(2, "BEST DIST", "0M", Color3.fromRGB(125, 225, 255))
+local statBestRunVal, statBestRunTitle = makeStatTile(3, "SPEEDRUN PB", "—", Color3.fromRGB(255, 222, 85))
+local statRescuesVal, statRescuesTitle = makeStatTile(4, "RESCUES", "0", Color3.fromRGB(95, 245, 225))
 
 -- 4D. Thẻ Hướng Dẫn Tân Thủ 1 Lần (3 bước cực gọn cho người mới, 1 chạm đóng & tự ẩn ngay khi móc dây!)
 local onboardingCard = Instance.new("Frame")
@@ -1282,7 +1317,7 @@ onboardingTitle.Size = UDim2.new(1, -28, 0, 24)
 onboardingTitle.BackgroundTransparency = 1
 onboardingTitle.Font = Enum.Font.GothamBlack
 onboardingTitle.TextColor3 = Color3.fromRGB(255, 225, 95)
-onboardingTitle.Text = "HƯỚNG DẪN SHIPPER TÂN THỦ (3 BƯỚC)"
+onboardingTitle.Text = L("QUICK START GUIDE (3 STEPS)", "HƯỚNG DẪN SHIPPER TÂN THỦ (3 BƯỚC)")
 onboardingTitle.ZIndex = 13
 onboardingTitle.Parent = onboardingCard
 clampAutoText(onboardingTitle, 11, 15)
@@ -1293,12 +1328,12 @@ onboardingSub.Size = UDim2.new(1, -28, 0, 18)
 onboardingSub.BackgroundTransparency = 1
 onboardingSub.Font = Enum.Font.GothamMedium
 onboardingSub.TextColor3 = Color3.fromRGB(175, 205, 235)
-onboardingSub.Text = "Phối hợp kéo Kiện Hàng lên Đỉnh Đèo 500M để nhận Xu Giao Hàng!"
+onboardingSub.Text = L("Team up to haul Cargo to the 500M Summit for Delivery Coins!", "Phối hợp kéo Kiện Hàng lên Đỉnh Đèo 500M để nhận Xu Giao Hàng!")
 onboardingSub.ZIndex = 13
 onboardingSub.Parent = onboardingCard
 clampAutoText(onboardingSub, 9, 12)
 
-local function addGuideStepRow(idx: number, badgeText: string, badgeCol: Color3, bodyText: string)
+local function addGuideStepRow(idx: number, badgeText: string, badgeCol: Color3, bodyText: string): (TextLabel, TextLabel)
 	local row = Instance.new("Frame")
 	row.Position = UDim2.fromOffset(14, 58 + (idx - 1) * 48)
 	row.Size = UDim2.new(1, -28, 0, 42)
@@ -1331,26 +1366,12 @@ local function addGuideStepRow(idx: number, badgeText: string, badgeCol: Color3,
 	body.ZIndex = 14
 	body.Parent = row
 	clampAutoText(body, 9, 11)
+	return badge, body
 end
 
-addGuideStepRow(
-	1,
-	"1. MÓC DÂY [R]",
-	Color3.fromRGB(85, 225, 255),
-	"Lại gần Kiện Hàng tại Trạm 0M, bấm [R] để móc dây kéo cùng đội (+25% Xu mỗi thành viên!)."
-)
-addGuideStepRow(
-	2,
-	"2. VƯỢT 500M",
-	Color3.fromRGB(255, 210, 75),
-	"Canh mũi tên Gió Đèo, né Búa/Cầu Kính/Đá Lăn & lưu trạm Checkpoint mỗi 100M."
-)
-addGuideStepRow(
-	3,
-	"3. CỨU NGUY [Q]",
-	Color3.fromRGB(95, 245, 175),
-	"Chạm đồng đội sắp rơi vực để Quăng Dây Cứu (+15 Xu) hoặc dùng [Q] Balô Phản Lực!"
-)
+local guideBadge1, guideBody1 = addGuideStepRow(1, "", Color3.fromRGB(85, 225, 255), "")
+local guideBadge2, guideBody2 = addGuideStepRow(2, "", Color3.fromRGB(255, 210, 75), "")
+local guideBadge3, guideBody3 = addGuideStepRow(3, "", Color3.fromRGB(95, 245, 175), "")
 
 local btnStartGuide = Instance.new("TextButton")
 btnStartGuide.Name = "DismissOnboardingBtn"
@@ -1360,7 +1381,7 @@ btnStartGuide.Size = UDim2.new(1, -28, 0, 38)
 btnStartGuide.BackgroundColor3 = Color3.fromRGB(40, 180, 102)
 btnStartGuide.Font = Enum.Font.GothamBlack
 btnStartGuide.TextColor3 = Color3.fromRGB(245, 255, 248)
-btnStartGuide.Text = "BẮT ĐẦU KHIÊNG NGAY!"
+btnStartGuide.Text = L("START HAULING!", "BẮT ĐẦU KHIÊNG NGAY!")
 btnStartGuide.ZIndex = 13
 btnStartGuide.Parent = onboardingCard
 addCorner(btnStartGuide, 10)
@@ -1435,7 +1456,7 @@ local function syncGraphicsButton()
 		else "High"
 	local tierId = tostring(localPlayer:GetAttribute("GraphicsTier") or defaultTier)
 	local spec = GameConfig.GRAPHICS_TIERS[tierId] or GameConfig.GRAPHICS_TIERS.Medium
-	btnGraphics.Text = spec.ShortLabel
+	btnGraphics.Text = Locale.GraphicsShort(spec.Id, currentLang)
 	btnGraphics.BackgroundColor3 = spec.ButtonColor
 end
 
@@ -1456,7 +1477,7 @@ local function cycleGraphicsTier()
 			then Color3.fromRGB(255, 222, 85)
 			elseif nextTier == "Medium" then Color3.fromRGB(110, 232, 255)
 			else Color3.fromRGB(175, 245, 195)
-		showBanner("ĐỒ HỌA: " .. nextSpec.DisplayName, alertCol)
+		showBanner(L("GRAPHICS: ", "ĐỒ HỌA: ") .. Locale.GraphicsDesc(nextTier, currentLang), alertCol)
 	end
 end
 
@@ -1477,7 +1498,10 @@ btnInvite.Activated:Connect(function()
 			end)
 		else
 			showBanner(
-				"Mời bạn bè vào chung phòng để nhận +25% Xu Giao Hàng cho mỗi người cùng móc dây!",
+				L(
+					"Invite friends into your server for +25% Delivery Coins per extra carrier hooked!",
+					"Mời bạn bè vào chung phòng để nhận +25% Xu Giao Hàng cho mỗi người cùng móc dây!"
+				),
 				Color3.fromRGB(125, 225, 255)
 			)
 		end
@@ -1562,14 +1586,87 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
 end)
 
 -- 6. Đồng bộ dữ liệu từ Server & Polling dự phòng từ leaderstats
+local lastKnownCoins = 60
+local lastPerksPayload: { [string]: any }? = nil
+
 local function syncCoinsLabel(val: number)
-	coinsHudLbl.Text = string.format("XU: %d", val)
-	shopTitle.Text = string.format("CỬA HÀNG SHIPPER  |  Số dư: %d Xu", val)
+	lastKnownCoins = val
+	coinsHudLbl.Text = string.format(L("COINS: %d", "XU: %d"), val)
+	shopTitle.Text = string.format(L("CARRIER SHOP  |  Balance: %d Coins", "CỬA HÀNG SHIPPER  |  Số dư: %d Xu"), val)
+end
+
+local function applyStaticLocalization()
+	btnLang.Text = if currentLang == "vi" then "VI" else "EN"
+	syncAudioButtonLabel()
+	syncGraphicsButton()
+	syncCoinsLabel(lastKnownCoins)
+	btnShop.Text = L("SHOP", "CỬA HÀNG")
+	btnInvite.Text = L("INVITE +25%", "MỜI +25%")
+	for cId, cBtn in pairs(calloutButtons) do
+		cBtn.Text = Locale.CalloutButton(cId, currentLang)
+	end
+
+	codeBox.PlaceholderText = L("Enter Giftcode (e.g. UPDATE11, SHIPPER500)...", "Nhập Giftcode (VD: UPDATE11, SHIPPER500)...")
+	redeemBtn.Text = L("REDEEM", "NHẬN QUÀ")
+	secUpgradesHdr.Text = L("CARRIER UPGRADES (DELIVERY COINS)", "NÂNG CẤP SHIPPER BẰNG XU GIAO HÀNG")
+	secRopeSkinsHdr.Text = L("CUSTOM ROPE SKINS", "BỘ SƯU TẬP HIỆU ỨNG DÂY THỪNG CÁ NHÂN")
+	secTrailsHdr.Text = L("3D CARRIER TRAILS (LONG-TERM GRIND)", "VỆT CHẠY 3D CÁ NHÂN (CÀY XU DÀI HẠN)")
+	secRobuxHdr.Text = L("ROBUX BOOSTS & VIP PASSES", "GÓI HỖ TRỢ & ĐẶC QUYỀN ROBUX")
+	rowBubble.Text = string.format(L("[110 C] %s", "[XU: 110] %s"), Locale.UpgradeName("BubbleWrapPatch", currentLang))
+	rowTrollPack.Text = L("[HOT - ROBUX] +3 Troll Shove Shockwaves [G]", "[HOT - ROBUX] Nhận +3 Lượt Sóng Đẩy Trêu Bạn Bè [G]")
+	rowShieldPack.Text = L("[ROBUX] 100% Repair & 10s Invincible Shield", "[ROBUX] Hàn Đầy 100% Thùng & Khiên Bất Tử 10 Giây")
+	rowHeliPack.Text = L("[ROBUX] Helicopter Airlift to Next 100M Checkpoint", "[ROBUX] Trực Thăng Cẩu Đội Tới Trạm 100M Kế Tiếp")
+
+	summaryHeader.Text = L("500M SUMMIT DELIVERY COMPLETE!", "HỢP ĐỒNG ĐỈNH ĐÈO 500M HOÀN TẤT!")
+	questTitle.Text = L("DAILY QUESTS, LOGIN & ACHIEVEMENTS", "NHIỆM VỤ NGÀY & THÀNH TÍCH HUY HIỆU")
+	qSecLoginHdr.Text = L("7-DAY DAILY LOGIN REWARDS (COINS & SHOVES [G])", "QUÀ ĐIỂM DANH 7 NGÀY (NHẬN XU & LƯỢT ĐẨY BẠN [G])")
+	qSecDailyHdr.Text = L("DAILY QUESTS (RESETS DAILY UTC)", "NHIỆM VỤ HÀNG NGÀY (LÀM MỚI MỖI NGÀY)")
+	qSecAchHdr.Text = L("PERMANENT ACHIEVEMENTS & BADGES", "THÀNH TÍCH & HUY HIỆU VĨNH VIỄN (TỰ ĐỘNG THƯỞNG XU)")
+	qSecProfileHdr.Text = L("CARRIER PROFILE (SAVED FOREVER)", "HỒ SƠ SHIPPER CÁ NHÂN (LƯU VĨNH VIỄN)")
+
+	for dIdx, dSpec in ipairs(GameConfig.DAILY_LOGIN_REWARDS) do
+		local tile = loginDayTiles[dIdx]
+		if tile then
+			tile.DayLbl.Text = L("D", "N") .. tostring(dSpec.Day)
+			tile.RewardLbl.Text = if dSpec.TrollCharges > 0
+				then string.format("%d+%dG", dSpec.Coins, dSpec.TrollCharges)
+				else string.format("%d %s", dSpec.Coins, L("C", "Xu"))
+		end
+	end
+	for _, qId in ipairs(GameConfig.DAILY_QUEST_ORDER) do
+		local uiRow = questRowUIs[qId]
+		if uiRow then
+			uiRow.TitleLbl.Text = Locale.QuestTitle(qId, currentLang)
+		end
+	end
+	for _, achId in ipairs(GameConfig.ACHIEVEMENT_ORDER) do
+		local aRow = achievementRowUIs[achId]
+		local aSpec = GameConfig.ACHIEVEMENTS[achId]
+		if aRow and aSpec then
+			aRow.TitleLbl.Text = Locale.AchievementTitle(achId, currentLang)
+			aRow.DescLbl.Text = string.format("%s (+%d %s)", Locale.AchievementDesc(achId, currentLang), aSpec.RewardCoins, L("Coins", "Xu"))
+		end
+	end
+
+	statDeliveriesTitle.Text = L("500M WINS", "CHUYẾN 500M")
+	statBestMetersTitle.Text = L("BEST DIST", "KỶ LỤC MÉT")
+	statBestRunTitle.Text = "SPEEDRUN PB"
+	statRescuesTitle.Text = L("RESCUES", "CỨU ĐỒNG ĐỘI")
+
+	onboardingTitle.Text = L("QUICK START GUIDE (3 STEPS)", "HƯỚNG DẪN SHIPPER TÂN THỦ (3 BƯỚC)")
+	onboardingSub.Text = L("Team up to haul Cargo to the 500M Summit for Delivery Coins!", "Phối hợp kéo Kiện Hàng lên Đỉnh Đèo 500M để nhận Xu Giao Hàng!")
+	guideBadge1.Text = L("1. HOOK [R]", "1. MÓC DÂY [R]")
+	guideBody1.Text = L("Walk near Cargo at 0M Depot and press [R] to hook your rope (+25% Coins per teammate!).", "Lại gần Kiện Hàng tại Trạm 0M, bấm [R] để móc dây kéo cùng đội (+25% Xu mỗi thành viên!).")
+	guideBadge2.Text = L("2. CLIMB 500M", "2. VƯỢT 500M")
+	guideBody2.Text = L("Watch the Wind Compass, dodge Hammers/Glass/Boulders & unlock Checkpoints every 100M!", "Canh mũi tên Gió Đèo, né Búa/Cầu Kính/Đá Lăn & lưu trạm Checkpoint mỗi 100M.")
+	guideBadge3.Text = L("3. SAVE [Q]", "3. CỨU NGUY [Q]")
+	guideBody3.Text = L("Press [E] near falling teammates for Clutch Rescue (+15 Coins) or blast [Q] Jetpack!", "Chạm đồng đội sắp rơi vực để Quăng Dây Cứu (+15 Xu) hoặc dùng [Q] Balô Phản Lực!")
+	btnStartGuide.Text = L("START HAULING!", "BẮT ĐẦU KHIÊNG NGAY!")
 end
 
 task.spawn(function()
 	local ls = localPlayer:WaitForChild("leaderstats", 15)
-	local coinsVal = if ls then ls:WaitForChild("Xu Giao Hang", 10) :: IntValue? else nil
+	local coinsVal = if ls then ls:WaitForChild("Coins", 10) :: IntValue? else nil
 	if coinsVal then
 		syncCoinsLabel(coinsVal.Value)
 		coinsVal.Changed:Connect(syncCoinsLabel)
@@ -1580,7 +1677,7 @@ local cachedTrollCharges: number? = nil
 local trollReadyAtClock = 0
 local hasJetpackOwned = false
 
-RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { [string]: any })
+local function applyPerksToUi(perks: { [string]: any })
 	hasJetpackOwned = perks.HasJetpack == true
 	local charges = tonumber(perks.TrollCharges) or 0
 	if cachedTrollCharges ~= nil and charges < cachedTrollCharges then
@@ -1588,30 +1685,32 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	end
 	cachedTrollCharges = charges
 	if os.clock() >= trollReadyAtClock then
-		btnTroll.Text = string.format("ĐẨY BẠN (%d) [G]", charges)
+		btnTroll.Text = string.format(L("SHOVE (%d) [G]", "ĐẨY BẠN (%d) [G]"), charges)
 		btnTroll.BackgroundColor3 = Color3.fromRGB(145, 55, 195)
 	end
 	if typeof(perks.Coins) == "number" then
 		syncCoinsLabel(math.floor(perks.Coins))
 	end
-	if perks.HasGloves == true then
-		rowGloves.Text = "[ĐÃ TRANG BỊ] Găng Tay Nam Châm (+25% Lực Kéo)"
-	end
-	if perks.HasBoots == true then
-		rowBoots.Text = "[ĐÃ TRANG BỊ] Giày Đinh Leo Đèo (Đứng Dậy 1.25s)"
-	end
-	if perks.HasLuckyCharm == true then
-		rowLuckyCharm.Text = "[ĐÃ TRANG BỊ] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)"
-	end
-	if perks.HasJetpack == true then
-		rowJetpack.Text = "[ĐÃ MỞ KHÓA] Balô Phản Lực Cứu Nguy [Q]"
-	end
-	if perks.HasVIP == true then
-		rowVIP.Text = "[ĐÃ MỞ KHÓA] Dây Thừng Vàng VIP (x1.5 Xu)"
-	end
-	if perks.HasHelmet == true then
-		rowHelmet.Text = "[ĐÃ MỞ KHÓA] Mũ Bảo Hộ Chống Văng (-40%)"
-	end
+
+	local coinTag = L("C", "XU")
+	rowGloves.Text = if perks.HasGloves == true
+		then L("[EQUIPPED] Magnet Gloves (+25% Pull Force)", "[ĐÃ TRANG BỊ] Găng Tay Nam Châm (+25% Lực Kéo)")
+		else string.format("[%s: 150] %s", coinTag, Locale.UpgradeName("MagnetGloves", currentLang))
+	rowBoots.Text = if perks.HasBoots == true
+		then L("[EQUIPPED] Spiked Boots (1.25s Recovery)", "[ĐÃ TRANG BỊ] Giày Đinh Leo Đèo (Đứng Dậy 1.25s)")
+		else string.format("[%s: 220] %s", coinTag, Locale.UpgradeName("SpikedBoots", currentLang))
+	rowLuckyCharm.Text = if perks.HasLuckyCharm == true
+		then L("[EQUIPPED] Lucky Carrier Charm (+15% Coins)", "[ĐÃ TRANG BỊ] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)")
+		else string.format("[%s: 600] %s", coinTag, Locale.UpgradeName("LuckyCharm", currentLang))
+	rowJetpack.Text = if perks.HasJetpack == true
+		then L("[OWNED] Emergency Jetpack [Q]", "[ĐÃ MỞ KHÓA] Balô Phản Lực Cứu Nguy [Q]")
+		else L("[PASS] Emergency Jetpack [Q] (Escape Cliff Falls!)", "[PASS] Balô Phản Lực Cứu Nguy [Q] (Thoát Rơi Vực!)")
+	rowVIP.Text = if perks.HasVIP == true
+		then L("[OWNED] Golden VIP Rope (x1.5 Coins)", "[ĐÃ MỞ KHÓA] Dây Thừng Vàng VIP (x1.5 Xu)")
+		else L("[PASS] Golden VIP Rope (x1.5 Coins & Gold Tag)", "[PASS] Dây Thừng Vàng VIP (x1.5 Xu & Bảng Tên Vàng)")
+	rowHelmet.Text = if perks.HasHelmet == true
+		then L("[OWNED] Heavy Safety Helmet (-40% Knockback)", "[ĐÃ MỞ KHÓA] Mũ Bảo Hộ Chống Văng (-40%)")
+		else L("[PASS] Heavy Safety Helmet (-40% Hammer Knockback)", "[PASS] Mũ Bảo Hộ Chống Văng (-40% Lực Hất Búa Đập)")
 
 	-- Đồng bộ trạng thái Bộ Sưu Tập Hiệu Ứng Dây Thừng cá nhân (Mở khóa / Trang bị / Đang dùng)
 	local unlockedMap = if typeof(perks.UnlockedRopeSkins) == "table" then perks.UnlockedRopeSkins else {}
@@ -1622,17 +1721,18 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 		local btn = ropeSkinButtons[skinId]
 		local skinSpec = GameConfig.ROPE_SKINS[skinId]
 		if btn and skinSpec then
+			local skinName = Locale.RopeSkinName(skinId, currentLang)
 			local isUnlocked = (skinId == "Default")
 				or (skinSpec.RequiresVIP and hasVIP)
 				or (unlockedMap[skinId] == true)
 			if equippedSkin == skinId and isUnlocked then
-				btn.Text = "[ĐANG DÙNG] " .. skinSpec.DisplayName
+				btn.Text = L("[EQUIPPED] ", "[ĐANG DÙNG] ") .. skinName
 			elseif isUnlocked then
-				btn.Text = "[TRANG BỊ] " .. skinSpec.DisplayName
+				btn.Text = L("[EQUIP] ", "[TRANG BỊ] ") .. skinName
 			elseif skinSpec.RequiresVIP then
-				btn.Text = "[VIP] " .. skinSpec.DisplayName .. " (Mở qua Gói VIP)"
+				btn.Text = "[VIP] " .. skinName .. L(" (VIP Pass)", " (Mở qua Gói VIP)")
 			else
-				btn.Text = string.format("[XU: %d] %s", skinSpec.CostCoins, skinSpec.DisplayName)
+				btn.Text = string.format("[%s: %d] %s", coinTag, skinSpec.CostCoins, skinName)
 			end
 		end
 	end
@@ -1644,13 +1744,14 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 		local tBtn = trailButtons[trailId]
 		local tSpec = GameConfig.CARRIER_TRAILS[trailId]
 		if tBtn and tSpec then
+			local tName = Locale.TrailName(trailId, currentLang)
 			local isOwned = (trailId == "None") or (unlockedTrailMap[trailId] == true)
 			if equippedTrail == trailId and isOwned then
-				tBtn.Text = "[ĐANG DÙNG] " .. tSpec.DisplayName
+				tBtn.Text = L("[EQUIPPED] ", "[ĐANG DÙNG] ") .. tName
 			elseif isOwned then
-				tBtn.Text = "[TRANG BỊ] " .. tSpec.DisplayName
+				tBtn.Text = L("[EQUIP] ", "[TRANG BỊ] ") .. tName
 			else
-				tBtn.Text = string.format("[XU: %d] %s", tSpec.CostCoins, tSpec.DisplayName)
+				tBtn.Text = string.format("[%s: %d] %s", coinTag, tSpec.CostCoins, tName)
 			end
 		end
 	end
@@ -1668,24 +1769,24 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 			local prog = math.min(qSpec.Target, tonumber(qProgMap[qId]) or 0)
 			local claimed = qClaimMap[qId] == true
 			uiRow.ProgressLbl.Text = string.format(
-				"Tiến độ: %d / %d %s  |  Thưởng: +%d Xu",
+				L("Progress: %d / %d %s  |  Reward: +%d Coins", "Tiến độ: %d / %d %s  |  Thưởng: +%d Xu"),
 				prog,
 				qSpec.Target,
-				qSpec.UnitLabel,
+				Locale.QuestUnit(qId, currentLang),
 				qSpec.RewardCoins
 			)
 			if claimed then
 				claimedCount += 1
-				uiRow.ClaimBtn.Text = "ĐÃ NHẬN"
+				uiRow.ClaimBtn.Text = L("CLAIMED", "ĐÃ NHẬN")
 				uiRow.ClaimBtn.BackgroundColor3 = Color3.fromRGB(45, 88, 66)
 				uiRow.ClaimBtn.TextColor3 = Color3.fromRGB(165, 235, 190)
 			elseif prog >= qSpec.Target then
 				claimableCount += 1
-				uiRow.ClaimBtn.Text = string.format("NHẬN +%d XU", qSpec.RewardCoins)
+				uiRow.ClaimBtn.Text = string.format(L("CLAIM +%d C", "NHẬN +%d XU"), qSpec.RewardCoins)
 				uiRow.ClaimBtn.BackgroundColor3 = Color3.fromRGB(42, 178, 96)
 				uiRow.ClaimBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 			else
-				uiRow.ClaimBtn.Text = "ĐANG LÀM"
+				uiRow.ClaimBtn.Text = L("IN PROGRESS", "ĐANG LÀM")
 				uiRow.ClaimBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 86)
 				uiRow.ClaimBtn.TextColor3 = Color3.fromRGB(210, 222, 240)
 			end
@@ -1697,13 +1798,17 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	local loginDay = math.clamp(tonumber(perks.DailyLoginDay) or 1, 1, totalLoginDays)
 	local loginClaimedCount = math.clamp(tonumber(perks.DailyLoginClaimedCount) or 0, 0, totalLoginDays)
 
-	loginHeaderLbl.Text = string.format("Điểm danh liên tiếp: %d / %d ngày", loginClaimedCount, totalLoginDays)
+	loginHeaderLbl.Text = string.format(
+		L("Daily login streak: %d / %d days", "Điểm danh liên tiếp: %d / %d ngày"),
+		loginClaimedCount,
+		totalLoginDays
+	)
 	if canClaimLogin then
-		loginClaimBtn.Text = string.format("NHẬN NGÀY %d", loginDay)
+		loginClaimBtn.Text = string.format(L("CLAIM DAY %d", "NHẬN NGÀY %d"), loginDay)
 		loginClaimBtn.BackgroundColor3 = Color3.fromRGB(42, 178, 96)
 		loginClaimBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	else
-		loginClaimBtn.Text = "ĐÃ NHẬN"
+		loginClaimBtn.Text = L("CLAIMED", "ĐÃ NHẬN")
 		loginClaimBtn.BackgroundColor3 = Color3.fromRGB(45, 88, 66)
 		loginClaimBtn.TextColor3 = Color3.fromRGB(165, 235, 190)
 	end
@@ -1729,10 +1834,10 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 
 	local totalClaimable = claimableCount + (if canClaimLogin then 1 else 0)
 	if totalClaimable > 0 then
-		btnQuests.Text = string.format("NHẬN QUÀ (%d)", totalClaimable)
+		btnQuests.Text = string.format(L("CLAIM (%d)", "NHẬN QUÀ (%d)"), totalClaimable)
 		btnQuests.BackgroundColor3 = Color3.fromRGB(42, 175, 95)
 	else
-		btnQuests.Text = string.format("NHIỆM VỤ (%d/%d)", claimedCount, #GameConfig.DAILY_QUEST_ORDER)
+		btnQuests.Text = string.format(L("QUESTS (%d/%d)", "NHIỆM VỤ (%d/%d)"), claimedCount, #GameConfig.DAILY_QUEST_ORDER)
 		btnQuests.BackgroundColor3 = Color3.fromRGB(36, 98, 145)
 	end
 
@@ -1743,15 +1848,18 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 		local aRow = achievementRowUIs[achId]
 		local aSpec = GameConfig.ACHIEVEMENTS[achId]
 		if aRow and aSpec then
+			local baseDesc = Locale.AchievementDesc(achId, currentLang)
 			if achId == "GuardianAngel" then
-				aRow.DescLbl.Text = string.format("%s (%d/5) (+%d Xu)", aSpec.Description, math.min(5, rescuesDone), aSpec.RewardCoins)
+				aRow.DescLbl.Text = string.format("%s (%d/5) (+%d %s)", baseDesc, math.min(5, rescuesDone), aSpec.RewardCoins, L("Coins", "Xu"))
+			else
+				aRow.DescLbl.Text = string.format("%s (+%d %s)", baseDesc, aSpec.RewardCoins, L("Coins", "Xu"))
 			end
 			if achMap[achId] == true then
-				aRow.StatusLbl.Text = "★ ĐÃ ĐẠT"
+				aRow.StatusLbl.Text = L("★ UNLOCKED", "★ ĐÃ ĐẠT")
 				aRow.StatusLbl.BackgroundColor3 = Color3.fromRGB(165, 125, 24)
 				aRow.StatusLbl.TextColor3 = Color3.fromRGB(255, 245, 195)
 			else
-				aRow.StatusLbl.Text = "CHƯA ĐẠT"
+				aRow.StatusLbl.Text = L("LOCKED", "CHƯA ĐẠT")
 				aRow.StatusLbl.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
 				aRow.StatusLbl.TextColor3 = Color3.fromRGB(175, 190, 215)
 			end
@@ -1761,15 +1869,9 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	local deliveriesDone = math.max(0, math.floor(tonumber(perks.DeliveriesCompleted) or 0))
 	local bestMetersDone = math.max(0, math.floor(tonumber(perks.BestMeters) or 0))
 	local bestRunSec = tonumber(perks.BestRunSeconds) or 0
-	local rankTitle = "Thực Tập Sinh Khuân Vác"
-	for _, r in ipairs(GameConfig.CARRIER_RANKS) do
-		if deliveriesDone >= r.MinDeliveries then
-			rankTitle = r.Title
-			break
-		end
-	end
+	local rankTitle = Locale.RankTitle(deliveriesDone, currentLang)
 	local vipTag = if hasVIP then "[VIP] " else ""
-	profileRankLbl.Text = string.format("Cấp bậc: %s%s", vipTag, rankTitle)
+	profileRankLbl.Text = string.format(L("Rank: %s%s", "Cấp bậc: %s%s"), vipTag, rankTitle)
 	profileRankLbl.TextColor3 = if hasVIP then Color3.fromRGB(255, 222, 75) else Color3.fromRGB(215, 238, 255)
 	statDeliveriesVal.Text = tostring(deliveriesDone)
 	statBestMetersVal.Text = string.format("%dM", bestMetersDone)
@@ -1790,6 +1892,28 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 			onboardingCard.Visible = true
 		end
 	end
+end
+
+btnLang.Activated:Connect(function()
+	currentLang = if currentLang == "vi" then "en" else "vi"
+	localPlayer:SetAttribute("Lang", currentLang)
+	actionRemote:FireServer("SetLang_" .. currentLang)
+	playUiFeedback(1.5, 0.16)
+	applyStaticLocalization()
+	if lastPerksPayload then
+		applyPerksToUi(lastPerksPayload)
+	end
+	showBanner(
+		if currentLang == "vi" then "Đã chuyển ngôn ngữ sang TIẾNG VIỆT (VI)!" else "Switched language to ENGLISH (Global)!",
+		Color3.fromRGB(130, 230, 255)
+	)
+end)
+
+applyStaticLocalization()
+
+RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { [string]: any })
+	lastPerksPayload = perks
+	applyPerksToUi(perks)
 end)
 
 RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
@@ -1799,11 +1923,11 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		refreshAmbientWind()
 	end
 	local modId = if typeof(snap.ModifierId) == "string" then snap.ModifierId else "Normal"
-	local modTag = if typeof(snap.ModifierTag) == "string" then snap.ModifierTag else ""
+	local modTag = Locale.ModifierShortTag(modId, currentLang)
 	local modSpec = GameConfig.RUN_MODIFIERS[modId]
 	local modePrefix = ""
 	if isStorm then
-		modePrefix ..= "[BÃO TỐ x1.5] "
+		modePrefix ..= L("[STORM x1.5] ", "[BÃO TỐ x1.5] ")
 	end
 	if modTag ~= "" then
 		modePrefix ..= "[" .. modTag .. "] "
@@ -1812,7 +1936,9 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
 		then "  |  " .. formatRunClock(runSec, false)
 		else ""
-	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(snap.Meters), snap.TargetMeters, snap.StageTitle, timerSuffix)
+	local stageIdx = tonumber(snap.StageIndex) or 1
+	local stageText = Locale.StageTitle(stageIdx, currentLang)
+	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(snap.Meters), snap.TargetMeters, stageText, timerSuffix)
 	topStroke.Color = if isStorm
 		then Color3.fromRGB(225, 95, 255)
 		elseif modSpec and modId ~= "Normal" then modSpec.Color
@@ -1851,34 +1977,34 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	local bombSec = tonumber(snap.BombSeconds)
 	local shieldSec = tonumber(snap.ShieldSeconds) or 0
 	if finished then
-		crateIntegrityLbl.Text = string.format("VỀ ĐÍCH! (%d%%)", snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("DELIVERED! (%d%%)", "VỀ ĐÍCH! (%d%%)"), snap.IntegrityPct)
 		crateIntegrityLbl.TextColor3 = Color3.fromRGB(95, 250, 145)
 	elseif shieldSec > 0 then
-		crateIntegrityLbl.Text = string.format("KHIÊN: %ds | %d%%", shieldSec, snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("SHIELD: %ds | %d%%", "KHIÊN: %ds | %d%%"), shieldSec, snap.IntegrityPct)
 		crateIntegrityLbl.TextColor3 = Color3.fromRGB(95, 245, 255)
 	elseif bombSec ~= nil then
 		local urgentBomb = snap.BombArmed == true and bombSec <= 10
-		crateIntegrityLbl.Text = string.format("BOM: %ds | %d%%", bombSec, snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("BOMB: %ds | %d%%", "BOM: %ds | %d%%"), bombSec, snap.IntegrityPct)
 		crateIntegrityLbl.TextColor3 = if urgentBomb or snap.IntegrityPct <= 30
 			then Color3.fromRGB(255, 80, 80)
 			else Color3.fromRGB(255, 185, 115)
 	else
-		crateIntegrityLbl.Text = string.format("THÙNG: %d%%", snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("CRATE: %d%%", "THÙNG: %d%%"), snap.IntegrityPct)
 		crateIntegrityLbl.TextColor3 = if snap.IntegrityPct <= 30
 			then Color3.fromRGB(255, 80, 80)
 			else Color3.fromRGB(115, 240, 150)
 	end
-	crewBonusLbl.Text = string.format("KHIÊNG: %d/4 (Trạm: %dM)", snap.CarriersCount, snap.CheckpointMeters)
+	crewBonusLbl.Text = string.format(L("CREW: %d/4 (CP: %dM)", "KHIÊNG: %d/4 (Trạm: %dM)"), snap.CarriersCount, snap.CheckpointMeters)
 
 	local tethered = localPlayer:GetAttribute("IsTethered") == true
-	btnRope.Text = if tethered then "THÁO DÂY [R]" else "MÓC DÂY [R]"
+	btnRope.Text = if tethered then L("UNHOOK [R]", "THÁO DÂY [R]") else L("HOOK ROPE [R]", "MÓC DÂY [R]")
 	btnRope.BackgroundColor3 = if tethered then Color3.fromRGB(55, 165, 95) else Color3.fromRGB(215, 140, 35)
 
 	-- Hiển thị đếm ngược hồi chiêu trực quan ngay trên nút Phản Lực [Q] và Đẩy Bạn [G] (tần suất 5Hz gọn nhẹ)
 	local now = os.clock()
 	local jpReadyAt = tonumber(localPlayer:GetAttribute("JetpackReadyAt")) or 0
 	if jpReadyAt > now then
-		btnJetpack.Text = string.format("PHẢN LỰC (%ds)", math.ceil(jpReadyAt - now))
+		btnJetpack.Text = string.format(L("JETPACK (%ds)", "PHẢN LỰC (%ds)"), math.ceil(jpReadyAt - now))
 		btnJetpack.BackgroundColor3 = Color3.fromRGB(48, 74, 98)
 	else
 		local inDangerEdge = false
@@ -1895,10 +2021,10 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		end
 		if inDangerEdge then
 			local pulse = (math.floor(now * 5) % 2) == 0
-			btnJetpack.Text = "CỨU NGAY [Q]!"
+			btnJetpack.Text = L("SAVE NOW [Q]!", "CỨU NGAY [Q]!")
 			btnJetpack.BackgroundColor3 = if pulse then Color3.fromRGB(255, 195, 40) else Color3.fromRGB(30, 230, 225)
 		else
-			btnJetpack.Text = "PHẢN LỰC [Q]"
+			btnJetpack.Text = L("JETPACK [Q]", "PHẢN LỰC [Q]")
 			btnJetpack.BackgroundColor3 = if hasJetpackOwned
 				then Color3.fromRGB(28, 165, 215)
 				else Color3.fromRGB(54, 108, 148)
@@ -1906,10 +2032,10 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	end
 
 	if trollReadyAtClock > now then
-		btnTroll.Text = string.format("ĐẨY BẠN (%ds)", math.ceil(trollReadyAtClock - now))
+		btnTroll.Text = string.format(L("SHOVE (%ds)", "ĐẨY BẠN (%ds)"), math.ceil(trollReadyAtClock - now))
 		btnTroll.BackgroundColor3 = Color3.fromRGB(82, 52, 102)
 	else
-		btnTroll.Text = string.format("ĐẨY BẠN (%d) [G]", cachedTrollCharges or 1)
+		btnTroll.Text = string.format(L("SHOVE (%d) [G]", "ĐẨY BẠN (%d) [G]"), cachedTrollCharges or 1)
 		btnTroll.BackgroundColor3 = Color3.fromRGB(145, 55, 195)
 	end
 end)
@@ -1926,9 +2052,9 @@ end
 local function formatWindWarnText(dir: number, remainSec: number): string
 	local sec = math.max(1, remainSec)
 	if dir < 0 then
-		return string.format("<<< GIÓ SẮP TẠT TRÁI (%ds)", sec)
+		return string.format(L("<<< WIND BLOWING LEFT (%ds)", "<<< GIÓ SẮP TẠT TRÁI (%ds)"), sec)
 	else
-		return string.format("GIÓ SẮP TẠT PHẢI (%ds) >>>", sec)
+		return string.format(L("WIND BLOWING RIGHT (%ds) >>>", "GIÓ SẮP TẠT PHẢI (%ds) >>>"), sec)
 	end
 end
 
@@ -1973,8 +2099,8 @@ RemotesInit.GetEvent("WindAlertEvent").OnClientEvent:Connect(function(phase: str
 		end)
 	elseif phase == "Gust" then
 		local gustText = if dir < 0
-			then "<<< GIÓ ĐANG TẠT TRÁI! GHÌ CHẶT! <<<"
-			else ">>> GIÓ ĐANG TẠT PHẢI! GHÌ CHẶT! >>>"
+			then L("<<< WIND GUST LEFT! HOLD ON! <<<", "<<< GIÓ ĐANG TẠT TRÁI! GHÌ CHẶT! <<<")
+			else L(">>> WIND GUST RIGHT! HOLD ON! >>>", ">>> GIÓ ĐANG TẠT PHẢI! GHÌ CHẶT! >>>")
 		windCompassLbl.Text = gustText
 
 		local startClock = os.clock()
@@ -2012,13 +2138,17 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 		return
 	end
 
-	local cargoName = tostring(payload.CargoName or "Kiện Hàng Đỉnh Đèo")
+	local cargoId = if typeof(payload.CargoId) == "string" then payload.CargoId else ""
+	local cargoName = if cargoId ~= ""
+		then Locale.CargoName(cargoId, currentLang)
+		else tostring(payload.CargoName or L("Summit Cargo", "Kiện Hàng Đỉnh Đèo"))
 	local carriers = tonumber(payload.CarriersCount) or 0
 	local coopMult = tonumber(payload.CoopMultiplier) or 1.0
 	local totalReward = tonumber(payload.TotalReward) or 0
 	local hasVIP = payload.HasVIP == true
 	local isStorm = payload.IsStormMode == true
-	local modTagSummary = if typeof(payload.ModifierTag) == "string" then payload.ModifierTag else ""
+	local modIdSummary = if typeof(payload.ModifierId) == "string" then payload.ModifierId else "Normal"
+	local modTagSummary = Locale.ModifierShortTag(modIdSummary, currentLang)
 	local modMultSummary = tonumber(payload.ModifierMultiplier) or 1.0
 	local isPerfect = payload.IsPerfectDelivery == true
 	local runSeconds = tonumber(payload.RunSeconds) or 0
@@ -2037,35 +2167,35 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	end
 	local crewStr = if #namesList > 0 then table.concat(namesList, "  •  ") else localPlayer.DisplayName
 
-	local rewardTag = "TỔNG THƯỞNG"
+	local rewardTag = L("TOTAL REWARD", "TỔNG THƯỞNG")
 	if hasVIP then
 		rewardTag ..= " (VIP)"
 	end
 	if isPerfect then
-		rewardTag ..= " ★HOÀN HẢO"
+		rewardTag ..= L(" ★FLAWLESS", " ★HOÀN HẢO")
 	end
 
 	local timeLine = if usedAirLift
-		then string.format("Giờ: %s (Trực Thăng)", formatRunClock(runSeconds, true))
-		elseif isNewBestRun then string.format("Giờ: %s ★KỶ LỤC MỚI!", formatRunClock(runSeconds, true))
-		elseif bestRunSeconds > 0 then string.format("Giờ: %s (PB: %s)", formatRunClock(runSeconds, true), formatRunClock(bestRunSeconds, true))
-		else string.format("Thời gian: %s", formatRunClock(runSeconds, true))
+		then string.format(L("Time: %s (Airlift)", "Giờ: %s (Trực Thăng)"), formatRunClock(runSeconds, true))
+		elseif isNewBestRun then string.format(L("Time: %s ★NEW PB!", "Giờ: %s ★KỶ LỤC MỚI!"), formatRunClock(runSeconds, true))
+		elseif bestRunSeconds > 0 then string.format(L("Time: %s (PB: %s)", "Giờ: %s (PB: %s)"), formatRunClock(runSeconds, true), formatRunClock(bestRunSeconds, true))
+		else string.format(L("Time: %s", "Thời gian: %s"), formatRunClock(runSeconds, true))
 
 	local summaryPrefix = ""
 	if isStorm then
-		summaryPrefix ..= "[BÃO TỐ x1.5] "
+		summaryPrefix ..= L("[STORM x1.5] ", "[BÃO TỐ x1.5] ")
 	end
 	if modMultSummary > 1.0 and modTagSummary ~= "" then
 		summaryPrefix ..= "[" .. modTagSummary .. "] "
 	end
 	if summaryPrefix == "" then
-		summaryPrefix = "Kiện hàng đã giao: "
+		summaryPrefix = L("Delivered: ", "Kiện hàng đã giao: ")
 	end
 	summaryCargoLbl.Text = summaryPrefix .. cargoName
-	summaryCoopLbl.Text = string.format("Móc dây: %d/4 | Co-op x%.2f\n%s", carriers, coopMult, timeLine)
+	summaryCoopLbl.Text = string.format(L("Crew: %d/4 | Co-op x%.2f\n%s", "Móc dây: %d/4 | Co-op x%.2f\n%s"), carriers, coopMult, timeLine)
 	summaryCoopLbl.TextColor3 = if isNewBestRun then Color3.fromRGB(255, 232, 105) else Color3.fromRGB(125, 230, 255)
-	summaryRewardLbl.Text = string.format("%s\n+%d Xu Giao Hàng", rewardTag, totalReward)
-	summaryCrewBox.Text = "THÀNH VIÊN GÓP CÔNG:\n" .. crewStr
+	summaryRewardLbl.Text = string.format(L("%s\n+%d Delivery Coins", "%s\n+%d Xu Giao Hàng"), rewardTag, totalReward)
+	summaryCrewBox.Text = L("SQUAD CONTRIBUTORS:\n", "THÀNH VIÊN GÓP CÔNG:\n") .. crewStr
 	codeBox:ReleaseFocus()
 	shopModal.Visible = false
 	questModal.Visible = false
@@ -2077,7 +2207,10 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	task.spawn(function()
 		while summaryToken == cur and summaryCard.Visible do
 			local remain = math.max(0, math.ceil(intermissionSec - (os.clock() - startClock)))
-			summaryFooterLbl.Text = string.format("Kiện hàng mới xuất kho tại Trạm 0M sau %ds...", remain)
+			summaryFooterLbl.Text = string.format(
+				L("New cargo spawning at 0M Depot in %ds...", "Kiện hàng mới xuất kho tại Trạm 0M sau %ds..."),
+				remain
+			)
 			if remain <= 0 then
 				break
 			end

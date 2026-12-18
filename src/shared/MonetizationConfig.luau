@@ -9,40 +9,40 @@ MonetizationConfig.DEV_FREE_TEST_IN_STUDIO = true
 MonetizationConfig.GAMEPASSES = {
 	JetpackSavePass = {
 		Id = 0,
-		DisplayName = "Balô Phản Lực Cứu Nguy [Q]",
+		DisplayName = "Emergency Jetpack [Q]",
 		PriceRobux = 129,
-		Description = "Bấm [Q] phóng vọt lên không trung thoát rơi vực mỗi 9 giây!",
+		Description = "Press [Q] every 9s to blast back onto the bridge when falling!",
 	},
 	GoldenRopeVIP = {
 		Id = 0,
-		DisplayName = "Dây Thừng Vàng VIP (x1.5 Xu & Tên Vàng)",
+		DisplayName = "Golden VIP Rope (x1.5 Coins & Gold Tag)",
 		PriceRobux = 149,
-		Description = "Nhận x1.5 Xu Giao Hàng mọi chặng, Dây Thừng Vàng phát sáng & Bảng Tên [VIP]",
+		Description = "Earn x1.5 Delivery Coins everywhere, glowing Golden Rope & [VIP] tag!",
 	},
 	HeavyHelmetPass = {
 		Id = 0,
-		DisplayName = "Mũ Bảo Hộ Chống Văng (-40% Lực Hất)",
+		DisplayName = "Heavy Safety Helmet (-40% Knockback)",
 		PriceRobux = 79,
-		Description = "Giảm 40% lực hất văng của búa đập, gió tạt và đòn trêu chọc từ bạn bè",
+		Description = "Reduces hammer, wind & troll shove knockback by 40%.",
 	},
 }
 
 MonetizationConfig.PRODUCTS = {
 	TrollBananaPack = {
 		Id = 0,
-		DisplayName = "Gói +3 Lượt Sóng Đẩy Trêu Bạn Bè [G]",
+		DisplayName = "+3 Troll Shove Shockwaves [G]",
 		PriceRobux = 39,
 		RewardAction = "GrantTrollCharges",
 	},
 	InstantCrateShield = {
 		Id = 0,
-		DisplayName = "Hàn Đầy 100% Thùng & Khiên Bất Tử 10s",
+		DisplayName = "100% Repair & 10s Invincible Shield",
 		PriceRobux = 29,
 		RewardAction = "RepairAndShieldCrate",
 	},
 	HelicopterSkipStage = {
 		Id = 0,
-		DisplayName = "Trực Thăng Cẩu Tới Trạm 100M Kế Tiếp",
+		DisplayName = "Helicopter Airlift to Next 100M Checkpoint",
 		PriceRobux = 49,
 		RewardAction = "AirLiftNextCheckpoint",
 	},

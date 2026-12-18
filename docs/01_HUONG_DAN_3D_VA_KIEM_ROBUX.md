@@ -1,4 +1,4 @@
-# HƯỚNG DẪN TÙY BIẾN MAP 3D, GẮN ROBUX & TỐI ƯU THUẬT TOÁN RFY 2026 (GAME 07 — UPDATE 1.2)
+# HƯỚNG DẪN TÙY BIẾN MAP 3D, GẮN ROBUX & TỐI ƯU THUẬT TOÁN RFY 2026 (GAME 07 — UPDATE 1.3)
 
 ## 1. Bung Đường Đèo 500M Ra Chỉnh Sửa 3D Trong Studio
 - Mở `Ragdoll_Delivery_Chaos_MVP.rbxlx` ở chế độ Edit -> bật `Command Bar` -> dán toàn bộ file `STUDIO_COMMAND_BAR_BUILD_MAP.luau` -> nhấn `Enter`.
@@ -6,7 +6,7 @@
 - Sau mỗi lần sửa code trong `src/`, chạy 1 lệnh `python tools/build_packages.py` để đồng bộ lại `.rbxlx`, `.rbxmx`, `sourcemap.json` và tự động kiểm định.
 
 ## 2. Gắn ID Robux & Huy Hiệu Thật Trên Creator Hub
-- Trong Creator Hub -> `Monetization`: tạo 3 Passes & 3 Developer Products khớp `src/shared/MonetizationConfig.luau`, tích bật **`Regional Pricing`**, dán 6 ID thật, đặt `DEV_FREE_TEST_IN_STUDIO = false`, và đổi `DATASTORE_NAME` trong `src/server/DataManager.luau` thành `"RagdollDelivery_LIVE_v1"`.
+- Trong Creator Hub -> `Monetization`: tạo 3 Passes & 3 Developer Products khớp `src/shared/MonetizationConfig.luau`, tích bật **`Regional Pricing`**, bật **`Localization -> Automatic Translation`** (Global 16+ ngôn ngữ), dán 6 ID thật, đặt `DEV_FREE_TEST_IN_STUDIO = false`, và đổi `DATASTORE_NAME` trong `src/server/DataManager.luau` thành `"RagdollDelivery_LIVE_v1"`.
 - (Tùy chọn) Tạo 4 Badges trên Creator Hub và dán `RobloxBadgeId` vào `GameConfig.ACHIEVEMENTS` (`FirstSummit500M`, `StormSurvivor`, `GuardianAngel`, `PerfectShipper`).
 
 ## 3. Công Thức Quay Clip `Roblox Moments` & TikTok Kéo Traffic Tự Động
