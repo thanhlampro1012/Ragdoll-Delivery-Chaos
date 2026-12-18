@@ -35,6 +35,15 @@ type GlassTileRecord = {
 	LastFlashState: boolean,
 }
 
+type MeteorRecord = {
+	Ring: Part,
+	Rock: Part?,
+	TargetPos: Vector3,
+	SpawnClock: number,
+	ImpactAt: number,
+	Impacted: boolean,
+}
+
 local GLASS_INTACT_COLOR = Color3.fromRGB(150, 232, 255)
 local GLASS_CRACK_BRIGHT = Color3.fromRGB(255, 110, 95)
 local GLASS_CRACK_DARK = Color3.fromRGB(220, 62, 62)
@@ -47,14 +56,54 @@ local lastHazardHitByPlayer: { [Player]: number } = {}
 local lastCrateHitByHazard: { [BasePart]: number } = {}
 local lastBounceByPlayer: { [Player]: number } = {}
 local activeBoulders: { BoulderRecord } = {}
+local activeMeteors: { MeteorRecord } = {}
 local windTimer = 0
 local windWarnedThisCycle = false
 local windDirection = 1
 local boulderSpawnAcc = 0
+local meteorSpawnAcc = 0
 local lastBoulderBannerClock = 0
 local stormModeActive = false
+local activeRunModifierId = "Normal"
 local pendulumSimClock = 0
 local spinnerSimClock = 0
+
+function HazardDirector.GetActiveRunModifier(): GameConfig.RunModifierSpec
+	return GameConfig.RUN_MODIFIERS[activeRunModifierId] or GameConfig.RUN_MODIFIERS.Normal
+end
+
+function HazardDirector.SetRunModifier(modId: string): GameConfig.RunModifierSpec
+	local spec = GameConfig.RUN_MODIFIERS[modId] or GameConfig.RUN_MODIFIERS.Normal
+	activeRunModifierId = spec.Id
+	Workspace.Gravity = spec.Gravity
+	CargoAndRopeService.SetRunBrakeScale(spec.SlipperyBrakeScale)
+	meteorSpawnAcc = 0
+	return spec
+end
+
+function HazardDirector.RollNextRunModifier(): GameConfig.RunModifierSpec
+	local totalWeight = 0
+	for _, id in ipairs(GameConfig.RUN_MODIFIER_ORDER) do
+		local spec = GameConfig.RUN_MODIFIERS[id]
+		if spec then
+			totalWeight += spec.Weight
+		end
+	end
+	local roll = math.random() * math.max(1, totalWeight)
+	local acc = 0
+	local chosenId = "Normal"
+	for _, id in ipairs(GameConfig.RUN_MODIFIER_ORDER) do
+		local spec = GameConfig.RUN_MODIFIERS[id]
+		if spec then
+			acc += spec.Weight
+			if roll <= acc then
+				chosenId = id
+				break
+			end
+		end
+	end
+	return HazardDirector.SetRunModifier(chosenId)
+end
 
 function HazardDirector.SetStormMode(enabled: boolean)
 	stormModeActive = enabled
@@ -393,6 +442,149 @@ function HazardDirector.CleanupPlayer(player: Player)
 end
 
 -- Dọn sạch Đá Tảng đang lăn & phục hồi toàn bộ Cầu Kính khi mở hợp đồng chuyến hàng mới
+local function isSafeCheckpointZ(z: number): boolean
+	if z >= -22 then
+		return true
+	end
+	for cpIdx = 1, 5 do
+		local cpZ = -cpIdx * GameConfig.CHECKPOINT_INTERVAL_M * GameConfig.STUDS_PER_METER
+		if math.abs(z - cpZ) <= 20 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Biến thể Mưa Thiên Thạch: vòng tròn đỏ Neon cảnh báo 1.45s -> rơi thiên thạch + tự dọn Debris sạch 100%!
+local function stepMeteorShower(dt: number, now: number, crate: BasePart?, enabled: boolean)
+	local dynFolder = dynamicHazardsFolder
+	if not dynFolder then
+		return
+	end
+
+	if enabled and crate and (not CargoAndRopeService.IsDeliveryFinished()) and crate.Position.Z < -22 and crate.Position.Z > -1476 and crate.Position.Y > -4 then
+		meteorSpawnAcc += dt
+		local interval = if stormModeActive then 3.8 else 4.8
+		if meteorSpawnAcc >= interval then
+			meteorSpawnAcc = 0
+			local targetZ = math.clamp(crate.Position.Z - math.random(10, 24), -1474, -26)
+			if not isSafeCheckpointZ(targetZ) then
+				local targetX = math.clamp(crate.Position.X + math.random(-7, 7), -7.5, 7.5)
+				local targetPos = Vector3.new(targetX, 0.08, targetZ)
+
+				local ring = Instance.new("Part")
+				ring.Name = "MeteorWarningRing"
+				ring.Shape = Enum.PartType.Cylinder
+				ring.Size = Vector3.new(0.14, 10.5, 10.5)
+				ring.CFrame = CFrame.new(targetPos) * CFrame.Angles(0, 0, math.pi * 0.5)
+				ring.Color = Color3.fromRGB(255, 75, 55)
+				ring.Material = Enum.Material.Neon
+				ring.Transparency = 0.35
+				ring.Anchored = true
+				ring.CanCollide = false
+				ring.CanQuery = false
+				ring.CanTouch = false
+				ring.CastShadow = false
+				ring.Parent = dynFolder
+				Debris:AddItem(ring, 3.0)
+
+				playDetachedSoundAt(GameConfig.SOUNDS.RopeSnap, targetPos, 0.45, 1.85)
+				table.insert(activeMeteors, {
+					Ring = ring,
+					Rock = nil,
+					TargetPos = targetPos,
+					SpawnClock = now,
+					ImpactAt = now + 1.45,
+					Impacted = false,
+				})
+			end
+		end
+	end
+
+	for idx = #activeMeteors, 1, -1 do
+		local m = activeMeteors[idx]
+		if not m.Ring.Parent then
+			if m.Rock and m.Rock.Parent then
+				m.Rock:Destroy()
+			end
+			table.remove(activeMeteors, idx)
+		elseif not m.Impacted then
+			local remain = m.ImpactAt - now
+			local pulse = (math.floor(now * 10) % 2) == 0
+			m.Ring.Transparency = if pulse then 0.22 else 0.52
+
+			-- Sinh viên thiên thạch lao xuống trong 0.35s cuối trước khi chạm mặt cầu
+			if remain <= 0.35 then
+				if not m.Rock then
+					local rock = Instance.new("Part")
+					rock.Name = "MeteorProjectile"
+					rock.Shape = Enum.PartType.Ball
+					rock.Size = Vector3.new(4.4, 4.4, 4.4)
+					rock.Color = Color3.fromRGB(255, 125, 45)
+					rock.Material = Enum.Material.Neon
+					rock.Anchored = true
+					rock.CanCollide = false
+					rock.CanQuery = false
+					rock.CanTouch = false
+					rock.CastShadow = false
+					rock.Position = m.TargetPos + Vector3.new(0, 52, 0)
+					rock.Parent = dynFolder
+					Debris:AddItem(rock, 2.0)
+					m.Rock = rock
+				end
+				if m.Rock and m.Rock.Parent then
+					local alpha = math.clamp(1 - (remain / 0.35), 0, 1)
+					m.Rock.Position = m.TargetPos + Vector3.new(0, 52 * (1 - alpha) + 2.0, 0)
+				end
+			end
+
+			if remain <= 0 then
+				m.Impacted = true
+				playDetachedSoundAt(GameConfig.SOUNDS.CrateExplosion, m.TargetPos, 0.52, 1.35)
+				if m.Rock and m.Rock.Parent then
+					m.Rock.Position = m.TargetPos + Vector3.new(0, 2.0, 0)
+					m.Rock.Transparency = 0.85
+					local burst = Instance.new("ParticleEmitter")
+					burst.Color = ColorSequence.new(Color3.fromRGB(255, 195, 65), Color3.fromRGB(255, 65, 35))
+					burst.Size = NumberSequence.new(1.5, 0.1)
+					burst.Lifetime = NumberRange.new(0.25, 0.55)
+					burst.Speed = NumberRange.new(14, 28)
+					burst.SpreadAngle = Vector2.new(360, 360)
+					burst.Enabled = false
+					burst.Parent = m.Rock
+					burst:Emit(16)
+					Debris:AddItem(m.Rock, 0.8)
+				end
+				m.Ring:Destroy()
+
+				-- Hất ngã người chơi & thùng hàng trong bán kính nổ 6.2 studs
+				for _, plr in ipairs(Players:GetPlayers()) do
+					local c = plr.Character
+					local r = if c then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+					local hum = if c then c:FindFirstChildOfClass("Humanoid") else nil
+					if r and hum and hum.Health > 0 and (not lastHazardHitByPlayer[plr] or (now - lastHazardHitByPlayer[plr]) > 0.8) then
+						local diff = r.Position - m.TargetPos
+						if Vector3.new(diff.X, 0, diff.Z).Magnitude <= 6.2 and math.abs(diff.Y) <= 7.0 then
+							lastHazardHitByPlayer[plr] = now
+							local pushDir = if diff.Magnitude > 0.1 then (diff + Vector3.new(0, 4.5, 0)).Unit else Vector3.new(0, 1, 0)
+							RagdollManager.TriggerTumble(plr, pushDir * 44)
+						end
+					end
+				end
+
+				if crate and (not CargoAndRopeService.IsDeliveryFinished()) then
+					local cDiff = crate.Position - m.TargetPos
+					if Vector3.new(cDiff.X, 0, cDiff.Z).Magnitude <= 6.0 and math.abs(cDiff.Y) <= 6.5 then
+						local pushDir = if cDiff.Magnitude > 0.1 then (cDiff + Vector3.new(0, 3.2, 0)).Unit else Vector3.new(0, 1, 0)
+						CargoAndRopeService.ApplyHazardHit(pushDir * 24, 18)
+					end
+				end
+				table.remove(activeMeteors, idx)
+			end
+		end
+	end
+end
+
 function HazardDirector.ResetDynamicHazards()
 	for idx = #activeBoulders, 1, -1 do
 		local rec = activeBoulders[idx]
@@ -402,6 +594,18 @@ function HazardDirector.ResetDynamicHazards()
 		table.remove(activeBoulders, idx)
 	end
 	boulderSpawnAcc = math.max(0, GameConfig.HAZARDS.RollingBoulder.SpawnIntervalSeconds - 1.5)
+
+	for idx = #activeMeteors, 1, -1 do
+		local m = activeMeteors[idx]
+		if m.Ring.Parent then
+			m.Ring:Destroy()
+		end
+		if m.Rock and m.Rock.Parent then
+			m.Rock:Destroy()
+		end
+		table.remove(activeMeteors, idx)
+	end
+	meteorSpawnAcc = 0
 
 	for _, rec in ipairs(glassTiles) do
 		rec.State = 0
@@ -423,9 +627,10 @@ function HazardDirector.Step(dt: number)
 	local crate = Workspace:FindFirstChild("ActiveCargoCrate") :: BasePart?
 
 	-- 1. Cơn Gió Tạt Ngang trên Cầu Treo Chặng 1 & Sàn Băng Chặng 3 (Bình thường 9s, Bão Tố 6.5s — luôn cảnh báo trước 2s!)
+	local activeMod = HazardDirector.GetActiveRunModifier()
 	local windCycleSec = if stormModeActive then GameConfig.STORM_MODE.WindCycleSeconds else 9.0
 	local windWarnAtSec = math.max(1.0, windCycleSec - 2.0)
-	local windForceMult = if stormModeActive then GameConfig.STORM_MODE.WindForceMultiplier else 1.0
+	local windForceMult = (if stormModeActive then GameConfig.STORM_MODE.WindForceMultiplier else 1.0) * activeMod.WindForceMultiplier
 
 	windTimer += dt
 	local nextDir = -windDirection
@@ -568,6 +773,9 @@ function HazardDirector.Step(dt: number)
 
 	-- 5. Cầu Kính Vỡ Update 1.1 ở nửa sau Chặng 3 (Z: -755 -> -885)
 	stepGlassBridgeTiles(t, crate)
+
+	-- 6. Biến Thể Mưa Thiên Thạch (chỉ kích hoạt khi chuyến hàng quay trúng MeteorShower!)
+	stepMeteorShower(dt, t, crate, activeMod.EnableMeteors)
 end
 
 return HazardDirector

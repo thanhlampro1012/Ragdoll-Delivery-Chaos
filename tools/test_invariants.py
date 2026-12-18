@@ -208,7 +208,9 @@ def test_rescue_antifarm(cb: str, cs: str, errors: list[str]) -> None:
 
 def test_config_integrity(gc: str, errors: list[str]) -> None:
     pairs = [
+        ("GameConfig.RUN_MODIFIER_ORDER", "GameConfig.RUN_MODIFIERS"),
         ("GameConfig.ROPE_SKIN_ORDER", "GameConfig.ROPE_SKINS"),
+        ("GameConfig.CARRIER_TRAIL_ORDER", "GameConfig.CARRIER_TRAILS"),
         ("GameConfig.DAILY_QUEST_ORDER", "GameConfig.DAILY_QUESTS"),
         ("GameConfig.ACHIEVEMENT_ORDER", "GameConfig.ACHIEVEMENTS"),
         ("GameConfig.CALLOUT_ORDER", "GameConfig.CALLOUTS"),
@@ -282,12 +284,21 @@ def test_hud_zindex_and_mobile_width(hud: str, mon: str, errors: list[str]) -> N
     if bottom_w != util_w:
         errors.append(f"[HUD] utilityRow ({util_w}px) khong khop chieu rong bottomRow ({bottom_w}px)")
 
-    for sync_field in ("DeliveriesCompleted", "BestMeters", "BestRunSeconds", "DailyLoginCanClaim", "UnlockedAchievements"):
+    for sync_field in (
+        "DeliveriesCompleted",
+        "BestMeters",
+        "BestRunSeconds",
+        "DailyLoginCanClaim",
+        "UnlockedAchievements",
+        "HasLuckyCharm",
+        "UnlockedTrails",
+        "EquippedTrail",
+    ):
         if f"{sync_field} =" not in mon:
             errors.append(f"[SYNC] MonetizationService.SyncPerks thieu truong '{sync_field}' cho DeliveryHUD")
 
 
-def test_production_hardening(cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, errors: list[str]) -> None:
+def test_production_hardening(gc: str, cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, errors: list[str]) -> None:
     # 1. DataManager phai dung UpdateAsync thay vi SetAsync de chong ghi de mat tien trinh khi rejoin
     if "storeRef:UpdateAsync(" not in dm:
         errors.append("[DATA] DataManager.SavePlayer chua dung UpdateAsync an toan!")
@@ -320,9 +331,9 @@ def test_production_hardening(cb: str, dm: str, ms: str, rm: str, hd: str, hud: 
         if mist_y >= -45.0:
             errors.append(f"[SCENERY] ValleyMistDeck Y={mist_y} qua cao (phai < -45 duoi FallVoidY=-36)")
 
-    # 4. Am thanh gio nen phai dong bo voi nut LOA/TAT
-    if "AmbientMountainWind" not in hud or "refreshAmbientWind()" not in hud:
-        errors.append("[AUDIO] DeliveryHUD thieu AmbientMountainWind hoac chua noi refreshAmbientWind vao nut mute")
+    # 4. Am thanh gio nen & nhac nen BGM phai dong bo voi nut 3 che do LOA/SFX/TAT
+    if "AmbientMountainWind" not in hud or "DeliveryBackgroundMusic" not in hud or "refreshAmbientWind()" not in hud:
+        errors.append("[AUDIO] DeliveryHUD thieu AmbientMountainWind / DeliveryBackgroundMusic hoac chua noi refreshAmbientWind")
 
     # 5. Jetpack [Q] phai co keo ngang thong minh ve tim cau & Cau Kinh phai kiem tra hum.Health > 0
     if "lateralRecoverX" not in rm:
@@ -330,6 +341,21 @@ def test_production_hardening(cb: str, dm: str, ms: str, rm: str, hd: str, hud: 
     gb_idx = hd.find("local function stepGlassBridgeTiles(")
     if gb_idx == -1 or "hum.Health > 0" not in hd[gb_idx : gb_idx + 1200]:
         errors.append("[GLASS] HazardDirector.stepGlassBridgeTiles thieu kiem tra hum.Health > 0 (xac chet lam vo kinh!)")
+
+    # 6. Kien truc 3D Update 1.3 (Kho hang 0M, Cup 500M), Vet Chay 3D & Bien The LowGravity khong dung tran cong Bua
+    if "DepotWarehouseBeam" not in cb or "SummitGoldenTrophy" not in cb:
+        errors.append("[3D] CourseBuilder thieu cong Kho Hang 0M hoac Buc Cup Vang 500M!")
+    if "function RagdollManager.RefreshCarrierTrail(" not in rm:
+        errors.append("[TRAIL] RagdollManager thieu RefreshCarrierTrail!")
+    if "ComputeCoinMultiplier(" not in dm:
+        errors.append("[ECONOMY] DataManager thieu ComputeCoinMultiplier cho LuckyCharm/VIP!")
+    mod_block = extract_table_block(gc, "RUN_MODIFIERS")
+    low_g_block = extract_table_block(mod_block, "LowGravity")
+    low_g = parse_number(low_g_block, r"Gravity\s*=\s*([\d.]+)", "LowGravity.Gravity")
+    bp_up = parse_number(extract_table_block(gc, "BouncePads"), r"UpwardVelocity\s*=\s*([\d.]+)", "BouncePads.UpwardVelocity")
+    low_g_apex = 0.9 + (bp_up * bp_up) / (2.0 * low_g)
+    if low_g_apex >= 16.2:
+        errors.append(f"[MODIFIER] BouncePad duoi LowGravity={low_g} dat dinh {low_g_apex:.2f} >= 16.2 (dung xa Bua Y=17)!")
 
 
 def main() -> int:
@@ -351,7 +377,7 @@ def main() -> int:
         (test_config_integrity, (gc, errors)),
         (test_server_memory_cleanup, (errors,)),
         (test_hud_zindex_and_mobile_width, (hud, mon, errors)),
-        (test_production_hardening, (cb, dm, ms, rm, hd, hud, errors)),
+        (test_production_hardening, (gc, cb, dm, ms, rm, hd, hud, errors)),
     ):
         try:
             test_fn(*args)

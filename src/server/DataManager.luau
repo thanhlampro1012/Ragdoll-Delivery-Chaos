@@ -31,12 +31,15 @@ export type CarrierProfile = {
 	BestRunSeconds: number,
 	HasMagnetGloves: boolean,
 	HasSpikedBoots: boolean,
+	HasLuckyCharm: boolean,
 	HasJetpackPass: boolean,
 	HasGoldenVIP: boolean,
 	HasHeavyHelmet: boolean,
 	TrollCharges: number,
 	UnlockedRopeSkins: { [string]: boolean },
 	EquippedRopeSkin: string,
+	UnlockedTrails: { [string]: boolean },
+	EquippedTrail: string,
 	RedeemedCodes: { [string]: boolean },
 	LoggedOnboardingSteps: { [string]: boolean },
 	DailyQuestDay: number,
@@ -84,12 +87,15 @@ local function createDefaultProfile(loadedOk: boolean): CarrierProfile
 		BestRunSeconds = 0,
 		HasMagnetGloves = false,
 		HasSpikedBoots = false,
+		HasLuckyCharm = false,
 		HasJetpackPass = false,
 		HasGoldenVIP = false,
 		HasHeavyHelmet = false,
 		TrollCharges = 1, -- Tặng sẵn 1 lượt đẩy trêu bạn bè đầu tay để kích hoạt tiếng cười & Moments!
 		UnlockedRopeSkins = { Default = true },
 		EquippedRopeSkin = "Default",
+		UnlockedTrails = { None = true },
+		EquippedTrail = "None",
 		RedeemedCodes = {},
 		LoggedOnboardingSteps = {},
 		DailyQuestDay = getCurrentUtcDay(),
@@ -162,6 +168,9 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 					if saved.HasSpikedBoots == true then
 						prof.HasSpikedBoots = true
 					end
+					if saved.HasLuckyCharm == true then
+						prof.HasLuckyCharm = true
+					end
 					if saved.HasJetpackPass == true then
 						prof.HasJetpackPass = true
 					end
@@ -189,6 +198,18 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						prof.EquippedRopeSkin = saved.EquippedRopeSkin
 					elseif prof.HasGoldenVIP then
 						prof.EquippedRopeSkin = "GoldenVIP"
+					end
+					if type(saved.UnlockedTrails) == "table" then
+						for trailId, owned in pairs(saved.UnlockedTrails) do
+							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
+								prof.UnlockedTrails[trailId] = true
+							end
+						end
+					end
+					if type(saved.EquippedTrail) == "string" and GameConfig.CARRIER_TRAILS[saved.EquippedTrail] ~= nil then
+						if saved.EquippedTrail == "None" or prof.UnlockedTrails[saved.EquippedTrail] == true then
+							prof.EquippedTrail = saved.EquippedTrail
+						end
 					end
 					if type(saved.RedeemedCodes) == "table" then
 						for codeKey, redeemed in pairs(saved.RedeemedCodes) do
@@ -279,11 +300,14 @@ function DataManager.SavePlayer(player: Player): boolean
 		TrollCharges = prof.TrollCharges,
 		HasMagnetGloves = prof.HasMagnetGloves,
 		HasSpikedBoots = prof.HasSpikedBoots,
+		HasLuckyCharm = prof.HasLuckyCharm,
 		HasJetpackPass = prof.HasJetpackPass,
 		HasGoldenVIP = prof.HasGoldenVIP,
 		HasHeavyHelmet = prof.HasHeavyHelmet,
 		UnlockedRopeSkins = cloneBoolMap(prof.UnlockedRopeSkins),
 		EquippedRopeSkin = prof.EquippedRopeSkin,
+		UnlockedTrails = cloneBoolMap(prof.UnlockedTrails),
+		EquippedTrail = prof.EquippedTrail,
 		RedeemedCodes = cloneBoolMap(prof.RedeemedCodes),
 		LoggedOnboardingSteps = cloneBoolMap(prof.LoggedOnboardingSteps),
 		DailyQuestDay = prof.DailyQuestDay,
@@ -307,11 +331,14 @@ function DataManager.SavePlayer(player: Player): boolean
 					TrollCharges = payload.TrollCharges,
 					HasMagnetGloves = payload.HasMagnetGloves,
 					HasSpikedBoots = payload.HasSpikedBoots,
+					HasLuckyCharm = payload.HasLuckyCharm,
 					HasJetpackPass = payload.HasJetpackPass,
 					HasGoldenVIP = payload.HasGoldenVIP,
 					HasHeavyHelmet = payload.HasHeavyHelmet,
 					UnlockedRopeSkins = cloneBoolMap(payload.UnlockedRopeSkins),
 					EquippedRopeSkin = payload.EquippedRopeSkin,
+					UnlockedTrails = cloneBoolMap(payload.UnlockedTrails),
+					EquippedTrail = payload.EquippedTrail,
 					RedeemedCodes = cloneBoolMap(payload.RedeemedCodes),
 					LoggedOnboardingSteps = cloneBoolMap(payload.LoggedOnboardingSteps),
 					DailyQuestDay = payload.DailyQuestDay,
@@ -345,6 +372,7 @@ function DataManager.SavePlayer(player: Player): boolean
 
 					merged.HasMagnetGloves = merged.HasMagnetGloves or oldRaw.HasMagnetGloves == true
 					merged.HasSpikedBoots = merged.HasSpikedBoots or oldRaw.HasSpikedBoots == true
+					merged.HasLuckyCharm = merged.HasLuckyCharm or oldRaw.HasLuckyCharm == true
 					merged.HasJetpackPass = merged.HasJetpackPass or oldRaw.HasJetpackPass == true
 					merged.HasGoldenVIP = merged.HasGoldenVIP or oldRaw.HasGoldenVIP == true
 					merged.HasHeavyHelmet = merged.HasHeavyHelmet or oldRaw.HasHeavyHelmet == true
@@ -353,6 +381,13 @@ function DataManager.SavePlayer(player: Player): boolean
 						for skinId, owned in pairs(oldRaw.UnlockedRopeSkins) do
 							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
 								merged.UnlockedRopeSkins[skinId] = true
+							end
+						end
+					end
+					if type(oldRaw.UnlockedTrails) == "table" then
+						for trailId, owned in pairs(oldRaw.UnlockedTrails) do
+							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
+								merged.UnlockedTrails[trailId] = true
 							end
 						end
 					end
@@ -594,12 +629,27 @@ function DataManager.RecordTeammateRescue(player: Player): (number, boolean)
 	return prof.RescuesCompleted, unlockedGuardian
 end
 
+function DataManager.ComputeCoinMultiplier(player: Player): number
+	local prof = profiles[player]
+	if not prof then
+		return 1.0
+	end
+	local mult = 1.0
+	if prof.HasGoldenVIP then
+		mult *= 1.5
+	end
+	if prof.HasLuckyCharm then
+		mult *= 1.15
+	end
+	return mult
+end
+
 function DataManager.AddCoins(player: Player, baseCoins: number, ignoreVipMult: boolean?, sourceSku: string?)
 	local prof = profiles[player]
 	if not prof or baseCoins <= 0 then
 		return
 	end
-	local mult = if (not ignoreVipMult) and prof.HasGoldenVIP then 1.5 else 1.0
+	local mult = if ignoreVipMult then 1.0 else DataManager.ComputeCoinMultiplier(player)
 	local actualAdded = math.floor(baseCoins * mult)
 	if actualAdded <= 0 then
 		return

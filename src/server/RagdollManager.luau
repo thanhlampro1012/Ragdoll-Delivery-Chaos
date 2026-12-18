@@ -112,6 +112,82 @@ function RagdollManager.RefreshCarrierBadge(player: Player)
 	end
 end
 
+-- Gắn / cập nhật Vệt Chạy 3D (Native GPU Trail trên HumanoidRootPart, 0 chi phí Heartbeat -> giữ 60 FPS Mobile!)
+function RagdollManager.RefreshCarrierTrail(player: Player)
+	local prof = DataManager.GetProfile(player)
+	local char = player.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if not prof or not root then
+		return
+	end
+
+	local oldTrail = root:FindFirstChild("CarrierTrailFX")
+	if oldTrail then
+		oldTrail:Destroy()
+	end
+	local oldTop = root:FindFirstChild("CarrierTrailAttTop")
+	local oldBot = root:FindFirstChild("CarrierTrailAttBot")
+
+	local trailId = prof.EquippedTrail or "None"
+	local spec = GameConfig.CARRIER_TRAILS[trailId]
+	if not spec or trailId == "None" then
+		if oldTop then
+			oldTop:Destroy()
+		end
+		if oldBot then
+			oldBot:Destroy()
+		end
+		return
+	end
+
+	local attTop = if oldTop and oldTop:IsA("Attachment") then oldTop else Instance.new("Attachment")
+	attTop.Name = "CarrierTrailAttTop"
+	attTop.Position = Vector3.new(0, 1.05, 0)
+	attTop.Parent = root
+
+	local attBot = if oldBot and oldBot:IsA("Attachment") then oldBot else Instance.new("Attachment")
+	attBot.Name = "CarrierTrailAttBot"
+	attBot.Position = Vector3.new(0, -1.05, 0)
+	attBot.Parent = root
+
+	local trail = Instance.new("Trail")
+	trail.Name = "CarrierTrailFX"
+	trail.Attachment0 = attTop
+	trail.Attachment1 = attBot
+	trail.Lifetime = 0.44
+	trail.MinLength = 0.2
+	trail.LightEmission = 0.85
+	trail.FaceCamera = true
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.14),
+		NumberSequenceKeypoint.new(0.6, 0.45),
+		NumberSequenceKeypoint.new(1, 1.0),
+	})
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.0),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+
+	if spec.IsRainbow then
+		trail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 78, 92)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 215, 65)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(72, 242, 155)),
+			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(72, 185, 255)),
+			ColorSequenceKeypoint.new(1.0, Color3.fromRGB(195, 110, 255)),
+		})
+	elseif spec.ColorMid then
+		trail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, spec.ColorStart),
+			ColorSequenceKeypoint.new(0.5, spec.ColorMid),
+			ColorSequenceKeypoint.new(1.0, spec.ColorEnd),
+		})
+	else
+		trail.Color = ColorSequence.new(spec.ColorStart, spec.ColorEnd)
+	end
+	trail.Parent = root
+end
+
 function RagdollManager.SendClientPush(player: Player, mode: string, velocityDelta: Vector3, duration: number?)
 	RemotesInit.GetEvent("ClientImpulseEvent"):FireClient(player, mode, velocityDelta, duration or 0)
 end

@@ -49,6 +49,7 @@ function MonetizationService.SyncPerks(player: Player)
 		hum.WalkSpeed = RagdollManager.ComputeWalkSpeed(player)
 	end
 	RagdollManager.RefreshCarrierBadge(player)
+	RagdollManager.RefreshCarrierTrail(player)
 
 	local canClaimLogin, loginDay, loginClaimedCount = DataManager.GetDailyLoginStatus(player)
 
@@ -58,6 +59,7 @@ function MonetizationService.SyncPerks(player: Player)
 		HasHelmet = prof.HasHeavyHelmet,
 		HasGloves = prof.HasMagnetGloves,
 		HasBoots = prof.HasSpikedBoots,
+		HasLuckyCharm = prof.HasLuckyCharm,
 		TrollCharges = prof.TrollCharges,
 		Coins = prof.DeliveryCoins,
 		DeliveriesCompleted = prof.DeliveriesCompleted,
@@ -65,6 +67,8 @@ function MonetizationService.SyncPerks(player: Player)
 		BestRunSeconds = prof.BestRunSeconds,
 		UnlockedRopeSkins = prof.UnlockedRopeSkins,
 		EquippedRopeSkin = prof.EquippedRopeSkin,
+		UnlockedTrails = prof.UnlockedTrails,
+		EquippedTrail = prof.EquippedTrail,
 		DailyQuestProgress = prof.DailyQuestProgress,
 		DailyQuestClaimed = prof.DailyQuestClaimed,
 		DailyLoginCanClaim = canClaimLogin,
@@ -179,7 +183,11 @@ function MonetizationService.Init()
 			return
 		end
 
-		if (upgId == "MagnetGloves" and prof.HasMagnetGloves) or (upgId == "SpikedBoots" and prof.HasSpikedBoots) then
+		if
+			(upgId == "MagnetGloves" and prof.HasMagnetGloves)
+			or (upgId == "SpikedBoots" and prof.HasSpikedBoots)
+			or (upgId == "LuckyCharm" and prof.HasLuckyCharm)
+		then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
 				"Bạn đã sở hữu nâng cấp vĩnh viễn này rồi!",
@@ -210,6 +218,8 @@ function MonetizationService.Init()
 			prof.HasMagnetGloves = true
 		elseif upgId == "SpikedBoots" then
 			prof.HasSpikedBoots = true
+		elseif upgId == "LuckyCharm" then
+			prof.HasLuckyCharm = true
 		elseif upgId == "BubbleWrapPatch" then
 			CargoAndRopeService.HealAndShieldCrate(50, 0)
 		end
@@ -223,14 +233,60 @@ function MonetizationService.Init()
 		)
 	end)
 
-	-- 1B. Mở khóa & Trang bị Hiệu Ứng Dây Thừng Cá Nhân (F2P Xu Giao Hàng + chuyển qua lại Dây Vàng VIP)
+	-- 1B. Mở khóa & Trang bị Hiệu Ứng Dây Thừng & Vệt Chạy 3D Cá Nhân (F2P Xu Giao Hàng + Dây Vàng VIP)
 	RemotesInit.GetEvent("RopeSkinRequest").OnServerEvent:Connect(function(player: Player, skinId: any)
-		if typeof(skinId) ~= "string" or not checkShopRateLimit(player) then
+		if typeof(skinId) ~= "string" or #skinId > 40 or not checkShopRateLimit(player) then
 			return
 		end
-		local spec = GameConfig.ROPE_SKINS[skinId]
 		local prof = DataManager.GetProfile(player)
-		if not spec or not prof then
+		if not prof then
+			return
+		end
+
+		-- Hỗ trợ mua & trang bị Vệt Chạy 3D ("Trail:<trailId>") mà không cần thêm RemoteEvent thừa!
+		if string.sub(skinId, 1, 6) == "Trail:" then
+			local trailId = string.sub(skinId, 7)
+			local tSpec = GameConfig.CARRIER_TRAILS[trailId]
+			if not tSpec then
+				return
+			end
+			local ownedTrail = (trailId == "None") or (prof.UnlockedTrails[trailId] == true)
+			if ownedTrail then
+				prof.UnlockedTrails[trailId] = true
+				prof.EquippedTrail = trailId
+				RagdollManager.RefreshCarrierTrail(player)
+				MonetizationService.SyncPerks(player)
+				DataManager.RequestSave(player)
+				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+					player,
+					if trailId == "None" then "Đã tắt Vệt Chạy 3D!" else "Đã trang bị: " .. tSpec.DisplayName .. "!",
+					tSpec.ColorStart
+				)
+				return
+			end
+			if not DataManager.SpendCoins(player, tSpec.CostCoins, "CarrierTrail_" .. trailId) then
+				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+					player,
+					string.format("Chưa đủ Xu Giao Hàng! Cần %d Xu để mở %s (Hiện có: %d).", tSpec.CostCoins, tSpec.DisplayName, prof.DeliveryCoins),
+					Color3.fromRGB(255, 95, 85)
+				)
+				return
+			end
+			prof.UnlockedTrails[trailId] = true
+			prof.EquippedTrail = trailId
+			RagdollManager.RefreshCarrierTrail(player)
+			MonetizationService.SyncPerks(player)
+			DataManager.RequestSave(player)
+			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+				player,
+				"Mở khóa & trang bị thành công: " .. tSpec.DisplayName .. "!",
+				tSpec.ColorStart
+			)
+			return
+		end
+
+		local spec = GameConfig.ROPE_SKINS[skinId]
+		if not spec then
 			return
 		end
 

@@ -16,7 +16,7 @@
 
 local GameConfig = {}
 
-GameConfig.UPDATE_TITLE = "Update 1.2 - Đèo Bão Tố, Đổi Kiện Hàng & Huy Hiệu"
+GameConfig.UPDATE_TITLE = "Update 1.3 - Biến Thể Đèo, Vệt Chạy 3D & Kho Hàng 0M"
 
 -- 1. Thông số đường đèo vận chuyển 500M (3 studs = 1.0 Mét hiển thị; Tổng chiều dài = 1,500 studs theo trục -Z)
 GameConfig.STUDS_PER_METER = 3.0
@@ -57,6 +57,91 @@ GameConfig.STORM_MODE = {
 	BoulderIntervalMultiplier = 0.72,
 	BoulderSpeedMultiplier = 1.20,
 }
+
+-- 2C. 5 Biến Thể Chuyến Hàng Ngẫu Nhiên (Dynamic Run Modifiers — Tạo bất ngờ & giá trị chơi lại vô hạn mỗi chuyến 500M!)
+export type RunModifierSpec = {
+	Id: string,
+	DisplayName: string,
+	ShortTag: string,
+	Description: string,
+	RewardMultiplier: number,
+	Weight: number,
+	Gravity: number,
+	WindForceMultiplier: number,
+	SlipperyBrakeScale: number,
+	EnableMeteors: boolean,
+	Color: Color3,
+}
+
+GameConfig.RUN_MODIFIER_ORDER = { "Normal", "LowGravity", "GoldenRush", "SlipperyChaos", "MeteorShower" } :: { string }
+
+GameConfig.RUN_MODIFIERS = {
+	Normal = {
+		Id = "Normal",
+		DisplayName = "Nắng Chiều Đẹp Trời",
+		ShortTag = "",
+		Description = "Thời tiết tiêu chuẩn, lý tưởng để phá kỷ lục Speedrun!",
+		RewardMultiplier = 1.0,
+		Weight = 35,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.0,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(245, 185, 65),
+	},
+	LowGravity = {
+		Id = "LowGravity",
+		DisplayName = "Trọng Lực Mặt Trăng",
+		ShortTag = "MẶT TRĂNG x1.25",
+		Description = "Trọng lực giảm mạnh! Nhảy siêu cao & thùng nảy bồng bềnh (+25% Xu)!",
+		RewardMultiplier = 1.25,
+		Weight = 20,
+		Gravity = 128.0,
+		WindForceMultiplier = 0.88,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(130, 195, 255),
+	},
+	GoldenRush = {
+		Id = "GoldenRush",
+		DisplayName = "Giờ Vàng Săn Xu",
+		ShortTag = "GIỜ VÀNG x1.5",
+		Description = "Đợt giao hàng siêu giá trị! Cộng thẳng x1.5 Xu Giao Hàng ở Đích 500M!",
+		RewardMultiplier = 1.50,
+		Weight = 15,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.05,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(255, 222, 62),
+	},
+	SlipperyChaos = {
+		Id = "SlipperyChaos",
+		DisplayName = "Băng Giá Tràn Đèo",
+		ShortTag = "BĂNG GIÁ x1.35",
+		Description = "Thùng hàng trượt mượt khắp 5 chặng & gió mạnh hơn (+35% Xu)!",
+		RewardMultiplier = 1.35,
+		Weight = 15,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.15,
+		SlipperyBrakeScale = 0.25,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(115, 238, 255),
+	},
+	MeteorShower = {
+		Id = "MeteorShower",
+		DisplayName = "Mưa Thiên Thạch",
+		ShortTag = "THIÊN THẠCH x1.4",
+		Description = "Né vòng tròn đỏ cảnh báo thiên thạch rơi dọc đường đèo (+40% Xu)!",
+		RewardMultiplier = 1.40,
+		Weight = 15,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.0,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = true,
+		Color = Color3.fromRGB(255, 118, 72),
+	},
+} :: { [string]: RunModifierSpec }
 
 -- 3. Cơ chế Té Ngã Vật Lý Hài Hước (Ragdoll Tumble) & Đẩy Bạn Bè [G]
 GameConfig.RAGDOLL = {
@@ -247,6 +332,13 @@ GameConfig.UPGRADES = {
 		IsConsumable = true,
 		Description = "Dán bọc khí hồi ngay +50% Độ Nguyên Vẹn cho kiện hàng đang khiêng.",
 	},
+	LuckyCharm = {
+		Id = "LuckyCharm",
+		DisplayName = "Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)",
+		CostCoins = 600,
+		IsConsumable = false,
+		Description = "Cộng vĩnh viễn +15% Xu Giao Hàng ở mọi Trạm Checkpoint, cứu đồng đội và Đích 500M (cộng dồn VIP!).",
+	},
 } :: { [string]: UpgradeSpec }
 
 -- 6B. Bộ Sưu Tập Hiệu Ứng Dây Thừng Cá Nhân (Meta-Progression F2P bằng Xu Giao Hàng + Dây Vàng VIP)
@@ -309,6 +401,76 @@ GameConfig.ROPE_SKINS = {
 		LightEmission = 0.7,
 	},
 } :: { [string]: RopeSkinSpec }
+
+-- 6B2. Kho Vệt Chạy 3D Cá Nhân (Carrier Trails — Mục tiêu cày Xu dài hạn D7–D28, 100% GPU native 60 FPS!)
+export type CarrierTrailSpec = {
+	Id: string,
+	DisplayName: string,
+	CostCoins: number,
+	ColorStart: Color3,
+	ColorMid: Color3?,
+	ColorEnd: Color3,
+	IsRainbow: boolean?,
+}
+
+GameConfig.CARRIER_TRAIL_ORDER = {
+	"None",
+	"CloudMist",
+	"CyberBolt",
+	"SolarFlame",
+	"GalaxyStar",
+	"RainbowSummit",
+} :: { string }
+
+GameConfig.CARRIER_TRAILS = {
+	None = {
+		Id = "None",
+		DisplayName = "Tắt Vệt Chạy",
+		CostCoins = 0,
+		ColorStart = Color3.fromRGB(165, 175, 195),
+		ColorEnd = Color3.fromRGB(140, 150, 170),
+	},
+	CloudMist = {
+		Id = "CloudMist",
+		DisplayName = "Vệt Mây Trắng Đỉnh Đèo",
+		CostCoins = 250,
+		ColorStart = Color3.fromRGB(245, 250, 255),
+		ColorEnd = Color3.fromRGB(155, 222, 255),
+	},
+	CyberBolt = {
+		Id = "CyberBolt",
+		DisplayName = "Vệt Tia Chớp Điện Từ",
+		CostCoins = 450,
+		ColorStart = Color3.fromRGB(45, 245, 255),
+		ColorMid = Color3.fromRGB(70, 155, 255),
+		ColorEnd = Color3.fromRGB(150, 95, 255),
+	},
+	SolarFlame = {
+		Id = "SolarFlame",
+		DisplayName = "Vệt Lửa Hoàng Hôn",
+		CostCoins = 750,
+		ColorStart = Color3.fromRGB(255, 238, 90),
+		ColorMid = Color3.fromRGB(255, 145, 42),
+		ColorEnd = Color3.fromRGB(245, 58, 52),
+	},
+	GalaxyStar = {
+		Id = "GalaxyStar",
+		DisplayName = "Vệt Ngân Hà Tím",
+		CostCoins = 1200,
+		ColorStart = Color3.fromRGB(245, 125, 255),
+		ColorMid = Color3.fromRGB(145, 85, 255),
+		ColorEnd = Color3.fromRGB(75, 210, 255),
+	},
+	RainbowSummit = {
+		Id = "RainbowSummit",
+		DisplayName = "Vệt Cầu Vồng Huyền Thoại",
+		CostCoins = 2000,
+		ColorStart = Color3.fromRGB(255, 85, 95),
+		ColorMid = Color3.fromRGB(95, 245, 155),
+		ColorEnd = Color3.fromRGB(130, 135, 255),
+		IsRainbow = true,
+	},
+} :: { [string]: CarrierTrailSpec }
 
 -- 6C. Hệ Thống Giftcode Cộng Đồng (Kiểm tra Server & lưu RedeemedCodes trong DataStore)
 export type GiftcodeSpec = {
@@ -474,13 +636,14 @@ GameConfig.CARRIER_RANKS = {
 	{ MinDeliveries = 0, Title = "Thực Tập Sinh Khuân Vác" },
 }
 
--- 8. Bảng Âm Thanh 3D
+-- 8. Bảng Âm Thanh 3D & Nhạc Nền BGM (Official Roblox APM Library)
 GameConfig.SOUNDS = {
 	RopeSnap = "rbxassetid://9119713951",
 	RagdollBonk = "rbxassetid://9114487369",
 	CrateExplosion = "rbxassetid://9114221580",
 	CheckpointChime = "rbxassetid://9114488653",
 	WindGust = "rbxassetid://9114223996",
+	BackgroundMusic = "rbxassetid://1837879082", -- "Paradise Falls" (Roblox APM Library — vui tươi, phiêu lưu; có thể đổi 1 dòng tại đây)
 }
 
 return GameConfig
@@ -834,7 +997,12 @@ local runElapsedSeconds = 0
 local runTimerStarted = false
 local usedAirLiftThisRun = false
 local crateStuckTimer = 0
+local runBrakeScale = 1.0
 local onPlayerProgressChanged: ((Player) -> ())? = nil
+
+function CargoAndRopeService.SetRunBrakeScale(scale: number)
+	runBrakeScale = math.clamp(scale, 0.1, 1.5)
+end
 
 function CargoAndRopeService.SetOnPlayerProgressChanged(cb: (Player) -> ())
 	onPlayerProgressChanged = cb
@@ -1001,10 +1169,7 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	if onPlayerProgressChanged then
 		onPlayerProgressChanged(rescuer)
 	end
-	local rescuerProf = DataManager.GetProfile(rescuer)
-	local shownCoins = if rescuerProf and rescuerProf.HasGoldenVIP
-		then math.floor(baseReward * 1.5)
-		else baseReward
+	local shownCoins = math.floor(baseReward * DataManager.ComputeCoinMultiplier(rescuer))
 
 	local streakTag = if runRescueCount >= 2 then string.format("Chuỗi x%d: ", runRescueCount) else ""
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
@@ -2023,10 +2188,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			local liftAssist = mass * Workspace.Gravity * 0.26
 			pullForce.Force = Vector3.new(rawHorizForce.X, liftAssist, rawHorizForce.Z)
 		else
-			-- Phanh ma sát êm khi cả đội dừng chân trước Búa Đập / Thanh Quét / Đá Lăn (chỉ tắt trên Sàn Băng Trơn Chặng 3!)
+			-- Phanh ma sát êm khi cả đội dừng chân trước Búa Đập / Thanh Quét / Đá Lăn (tắt trên Sàn Băng & giảm theo Biến Thể Băng Giá!)
 			local currentHorizVel = Vector3.new(velNow.X, 0, velNow.Z)
 			if currentHorizVel.Magnitude > 0.5 and not onSlipperyIce then
-				local brake = -currentHorizVel * (crate.AssemblyMass * 1.8)
+				local brake = -currentHorizVel * (crate.AssemblyMass * 1.8 * runBrakeScale)
 				pullForce.Force = Vector3.new(brake.X, 0, brake.Z)
 			else
 				pullForce.Force = Vector3.zero
@@ -2973,6 +3138,227 @@ local function buildMountainScenery(sceneryFolder: Folder)
 			Parent = sceneryFolder,
 		})
 	end
+
+	-- Trang trí Low-Poly 3D toàn tuyến (CanCollide=false, CastShadow=false -> tạo ấn tượng 5 giây đầu mà vẫn giữ 60 FPS Mobile!)
+	local function addDecorPart(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, trans: number?): Part
+		return makePart({
+			Name = name,
+			Size = size,
+			CFrame = cf,
+			Color = color,
+			Material = material,
+			Transparency = trans or 0,
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = sceneryFolder,
+		})
+	end
+
+	local function addPineTree(tag: string, basePos: Vector3, scale: number, snowy: boolean)
+		local trunkH = 4.2 * scale
+		addDecorPart(
+			tag .. "_Trunk",
+			Vector3.new(1.2 * scale, trunkH, 1.2 * scale),
+			CFrame.new(basePos + Vector3.new(0, trunkH * 0.5, 0)),
+			Color3.fromRGB(108, 74, 48),
+			Enum.Material.Wood
+		)
+		local leafCol = if snowy then Color3.fromRGB(64, 118, 108) else Color3.fromRGB(48, 118, 66)
+		local topCol = if snowy then Color3.fromRGB(236, 246, 255) else Color3.fromRGB(66, 148, 82)
+		for tier = 1, 3 do
+			local w = (5.4 - (tier - 1) * 1.45) * scale
+			local h = (2.8 - (tier - 1) * 0.25) * scale
+			local yOff = trunkH + (tier - 1) * (2.1 * scale)
+			addDecorPart(
+				tag .. "_Leaf_" .. tostring(tier),
+				Vector3.new(w, h, w),
+				CFrame.new(basePos + Vector3.new(0, yOff, 0)) * CFrame.Angles(0, math.rad(tier * 22), 0),
+				if tier == 3 then topCol else leafCol,
+				if tier == 3 and snowy then Enum.Material.Snow else Enum.Material.Grass
+			)
+		end
+	end
+
+	-- A. Cổng Kho Hàng SHIPPER EXPRESS tại phía sau Trạm 0M (Z = 31.5, không cản Spawn Z = 22 hay đường kéo)
+	for _, side in ipairs({ -1, 1 }) do
+		addDecorPart(
+			"DepotWarehousePillar_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(2.4, 15, 2.4),
+			CFrame.new(side * 14.5, 7.5, 31.5),
+			Color3.fromRGB(58, 66, 82),
+			Enum.Material.Metal
+		)
+		-- Cụm thùng gỗ xếp chồng trang trí ở 2 góc sau sân xuất phát
+		addDecorPart(
+			"DepotPropCrateA_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(3.2, 3.2, 3.2),
+			CFrame.new(side * 18.6, 1.63, 27.6) * CFrame.Angles(0, math.rad(side * 14), 0),
+			Color3.fromRGB(184, 128, 68),
+			Enum.Material.WoodPlanks
+		)
+		addDecorPart(
+			"DepotPropCrateB_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(2.4, 2.4, 2.4),
+			CFrame.new(side * 18.2, 4.43, 27.9) * CFrame.Angles(0, math.rad(-side * 18), 0),
+			Color3.fromRGB(205, 148, 76),
+			Enum.Material.WoodPlanks
+		)
+	end
+	local depotBeam = addDecorPart(
+		"DepotWarehouseBeam",
+		Vector3.new(32, 2.8, 3.2),
+		CFrame.new(0, 14.8, 31.5),
+		Color3.fromRGB(218, 62, 48),
+		Enum.Material.SmoothPlastic
+	)
+	attachSign(depotBeam, "SHIPPER EXPRESS — ĐÈO TỬ THẦN 500M!", Color3.fromRGB(165, 34, 26))
+	addWedge(
+		"DepotRoof_L",
+		Vector3.new(4.4, 3.6, 17),
+		CFrame.new(-8.5, 18.0, 31.5) * CFrame.Angles(0, math.rad(-90), 0),
+		Color3.fromRGB(235, 175, 48),
+		Enum.Material.SmoothPlastic
+	)
+	addWedge(
+		"DepotRoof_R",
+		Vector3.new(4.4, 3.6, 17),
+		CFrame.new(8.5, 18.0, 31.5) * CFrame.Angles(0, math.rad(90), 0),
+		Color3.fromRGB(235, 175, 48),
+		Enum.Material.SmoothPlastic
+	)
+	local depotLight = Instance.new("PointLight")
+	depotLight.Color = Color3.fromRGB(255, 222, 145)
+	depotLight.Brightness = 1.6
+	depotLight.Range = 32
+	depotLight.Shadows = false
+	depotLight.Parent = depotBeam
+
+	-- Mũi tên dẫn hướng phát sáng trên mặt sân Trạm 0M chỉ thẳng ra Cầu Treo (Y = +0.06 tránh Z-fighting)
+	for arrowIdx = 1, 3 do
+		local az = 12 - (arrowIdx - 1) * 9
+		addDecorPart(
+			"DepotGuideStripe_" .. tostring(arrowIdx),
+			Vector3.new(5.6 - arrowIdx * 0.6, 0.06, 2.2),
+			CFrame.new(0, 0.06, az),
+			Color3.fromRGB(255, 214, 72),
+			Enum.Material.Neon,
+			0.25
+		)
+	end
+
+	-- B. Rừng thông Low-Poly hai bên Trạm 0M & mỗi đảo Checkpoint 100M..500M
+	addPineTree("DepotPine_FL", Vector3.new(-20.2, 0.03, 18.5), 1.05, false)
+	addPineTree("DepotPine_FR", Vector3.new(20.2, 0.03, 18.5), 1.15, false)
+	addPineTree("DepotPine_BL", Vector3.new(-20.0, 0.03, 32.5), 1.25, false)
+	addPineTree("DepotPine_BR", Vector3.new(20.0, 0.03, 32.5), 1.2, false)
+	for cpIdx = 1, 5 do
+		local cpZ = -cpIdx * GameConfig.CHECKPOINT_INTERVAL_M * GameConfig.STUDS_PER_METER
+		local snowyTree = cpIdx >= 3
+		addPineTree("CpPine_" .. tostring(cpIdx) .. "_L", Vector3.new(-15.0, 0.03, cpZ + 13.8), 0.92, snowyTree)
+		addPineTree("CpPine_" .. tostring(cpIdx) .. "_R", Vector3.new(15.0, 0.03, cpZ + 13.8), 0.96, snowyTree)
+	end
+
+	-- C. Chặng 2: Chân trụ thép cho 4 cổng Búa Quả Lắc & đèn báo nguy hiểm Neon (đặt ngoài mép +-12.8)
+	for hIdx = 1, 4 do
+		local hz = -345 - (hIdx - 1) * 62
+		for _, side in ipairs({ -1, 1 }) do
+			addDecorPart(
+				string.format("HammerPillar_%d_%s", hIdx, if side < 0 then "L" else "R"),
+				Vector3.new(1.8, 18.5, 2.0),
+				CFrame.new(side * 12.9, 8.2, hz),
+				Color3.fromRGB(62, 68, 78),
+				Enum.Material.Metal
+			)
+			addDecorPart(
+				string.format("HammerBeacon_%d_%s", hIdx, if side < 0 then "L" else "R"),
+				Vector3.new(1.4, 1.4, 1.4),
+				CFrame.new(side * 12.9, 17.8, hz),
+				Color3.fromRGB(255, 78, 58),
+				Enum.Material.Neon
+			)
+		end
+	end
+
+	-- D. Chặng 3: Tinh thể băng phát sáng hai bên Sàn Băng (-632 -> -736)
+	for cIdx = 1, 4 do
+		local cz = -632 - (cIdx - 1) * 34
+		for _, side in ipairs({ -1, 1 }) do
+			addDecorPart(
+				string.format("IceCrystal_%d_%s", cIdx, if side < 0 then "L" else "R"),
+				Vector3.new(2.2, 6.2 + (cIdx % 2) * 1.8, 2.2),
+				CFrame.new(side * 13.4, 2.2, cz) * CFrame.Angles(math.rad(side * 14), math.rad(cIdx * 28), math.rad(-side * 18)),
+				Color3.fromRGB(130, 232, 255),
+				Enum.Material.Neon,
+				0.22
+			)
+		end
+	end
+
+	-- E. Chặng 4: Vạch cảnh báo công trường vàng-cam dọc mép sàn Thanh Quét Xoay (-920 -> -1180)
+	for _, side in ipairs({ -1, 1 }) do
+		addDecorPart(
+			"Stage4HazardTrim_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(0.85, 0.08, 266),
+			CFrame.new(side * 11.4, 0.04, -1050),
+			Color3.fromRGB(245, 182, 42),
+			Enum.Material.Neon,
+			0.18
+		)
+	end
+
+	-- F. Chặng 5: Hàng cờ hiệu đỉnh đèo & Bục Cúp Vàng Vinh Quang phía sau Đích 500M
+	for fIdx = 1, 6 do
+		local fz = -1235 - (fIdx - 1) * 46
+		for _, side in ipairs({ -1, 1 }) do
+			addDecorPart(
+				string.format("SummitFlagPole_%d_%s", fIdx, if side < 0 then "L" else "R"),
+				Vector3.new(0.45, 8.5, 0.45),
+				CFrame.new(side * 14.4, 4.25, fz),
+				Color3.fromRGB(218, 224, 236),
+				Enum.Material.Metal
+			)
+			addDecorPart(
+				string.format("SummitFlagCloth_%d_%s", fIdx, if side < 0 then "L" else "R"),
+				Vector3.new(2.6, 1.5, 0.2),
+				CFrame.new(side * 13.0, 7.6, fz),
+				if fIdx % 2 == 0 then Color3.fromRGB(255, 210, 62) else Color3.fromRGB(72, 238, 148),
+				Enum.Material.Neon,
+				0.12
+			)
+		end
+	end
+
+	-- Bục Cúp Vàng Vinh Quang đặt sát mép sau đảo 500M (Z = -1513.5, không cản kéo thùng!)
+	addDecorPart(
+		"SummitTrophyPedestal",
+		Vector3.new(7.5, 2.2, 5.2),
+		CFrame.new(0, 1.13, -1513.5),
+		Color3.fromRGB(238, 242, 250),
+		Enum.Material.Marble
+	)
+	local trophyCup = addDecorPart(
+		"SummitGoldenTrophy",
+		Vector3.new(2.8, 4.2, 2.8),
+		CFrame.new(0, 4.3, -1513.5) * CFrame.Angles(0, math.rad(45), 0),
+		Color3.fromRGB(255, 218, 62),
+		Enum.Material.Neon
+	)
+	addDecorPart(
+		"SummitTrophyCrown",
+		Vector3.new(4.2, 1.1, 4.2),
+		CFrame.new(0, 6.7, -1513.5) * CFrame.Angles(0, math.rad(22), 0),
+		Color3.fromRGB(255, 242, 138),
+		Enum.Material.Neon
+	)
+	local trophyLight = Instance.new("PointLight")
+	trophyLight.Color = Color3.fromRGB(255, 225, 110)
+	trophyLight.Brightness = 2.0
+	trophyLight.Range = 28
+	trophyLight.Shadows = false
+	trophyLight.Parent = trophyCup
 end
 
 -- Dựng Trụ Bật / Tắt Chế Độ Đèo Bão Tố (Hardcore x1.5 Xu) tại mép trái sân xuất phát (X = -15, Z = 8)
@@ -3161,6 +3547,47 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 				else "ĐÈO BÃO TỐ: TẮT\nGiữ [E] để bật Hardcore x1.5 Xu!"
 			lbl.BackgroundColor3 = if enabled then Color3.fromRGB(74, 22, 86) else Color3.fromRGB(22, 34, 54)
 			lbl.TextColor3 = if enabled then Color3.fromRGB(255, 210, 255) else Color3.fromRGB(145, 230, 255)
+		end
+	end
+end
+
+function CourseBuilder.ApplyAtmosphereForRun(courseFolder: Folder, stormEnabled: boolean, modifierId: string?)
+	CourseBuilder.SetStormModeVisuals(courseFolder, stormEnabled)
+	if stormEnabled then
+		return
+	end
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
+	if modifierId == "GoldenRush" then
+		Lighting.ClockTime = 16.9
+		Lighting.Brightness = 2.45
+		if atmo then
+			atmo.Color = Color3.fromRGB(255, 226, 160)
+			atmo.Decay = Color3.fromRGB(215, 160, 88)
+		end
+		if bloom then
+			bloom.Intensity = 0.34
+		end
+	elseif modifierId == "LowGravity" then
+		Lighting.ClockTime = 18.1
+		Lighting.Brightness = 1.9
+		if atmo then
+			atmo.Color = Color3.fromRGB(165, 205, 255)
+			atmo.Decay = Color3.fromRGB(92, 125, 195)
+		end
+	elseif modifierId == "SlipperyChaos" then
+		Lighting.ClockTime = 14.5
+		Lighting.Brightness = 2.15
+		if atmo then
+			atmo.Density = 0.32
+			atmo.Color = Color3.fromRGB(185, 232, 255)
+		end
+	elseif modifierId == "MeteorShower" then
+		Lighting.ClockTime = 17.6
+		Lighting.Brightness = 1.85
+		if atmo then
+			atmo.Color = Color3.fromRGB(255, 175, 138)
+			atmo.Decay = Color3.fromRGB(155, 86, 72)
 		end
 	end
 end
@@ -3575,12 +4002,15 @@ export type CarrierProfile = {
 	BestRunSeconds: number,
 	HasMagnetGloves: boolean,
 	HasSpikedBoots: boolean,
+	HasLuckyCharm: boolean,
 	HasJetpackPass: boolean,
 	HasGoldenVIP: boolean,
 	HasHeavyHelmet: boolean,
 	TrollCharges: number,
 	UnlockedRopeSkins: { [string]: boolean },
 	EquippedRopeSkin: string,
+	UnlockedTrails: { [string]: boolean },
+	EquippedTrail: string,
 	RedeemedCodes: { [string]: boolean },
 	LoggedOnboardingSteps: { [string]: boolean },
 	DailyQuestDay: number,
@@ -3628,12 +4058,15 @@ local function createDefaultProfile(loadedOk: boolean): CarrierProfile
 		BestRunSeconds = 0,
 		HasMagnetGloves = false,
 		HasSpikedBoots = false,
+		HasLuckyCharm = false,
 		HasJetpackPass = false,
 		HasGoldenVIP = false,
 		HasHeavyHelmet = false,
 		TrollCharges = 1, -- Tặng sẵn 1 lượt đẩy trêu bạn bè đầu tay để kích hoạt tiếng cười & Moments!
 		UnlockedRopeSkins = { Default = true },
 		EquippedRopeSkin = "Default",
+		UnlockedTrails = { None = true },
+		EquippedTrail = "None",
 		RedeemedCodes = {},
 		LoggedOnboardingSteps = {},
 		DailyQuestDay = getCurrentUtcDay(),
@@ -3706,6 +4139,9 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 					if saved.HasSpikedBoots == true then
 						prof.HasSpikedBoots = true
 					end
+					if saved.HasLuckyCharm == true then
+						prof.HasLuckyCharm = true
+					end
 					if saved.HasJetpackPass == true then
 						prof.HasJetpackPass = true
 					end
@@ -3733,6 +4169,18 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						prof.EquippedRopeSkin = saved.EquippedRopeSkin
 					elseif prof.HasGoldenVIP then
 						prof.EquippedRopeSkin = "GoldenVIP"
+					end
+					if type(saved.UnlockedTrails) == "table" then
+						for trailId, owned in pairs(saved.UnlockedTrails) do
+							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
+								prof.UnlockedTrails[trailId] = true
+							end
+						end
+					end
+					if type(saved.EquippedTrail) == "string" and GameConfig.CARRIER_TRAILS[saved.EquippedTrail] ~= nil then
+						if saved.EquippedTrail == "None" or prof.UnlockedTrails[saved.EquippedTrail] == true then
+							prof.EquippedTrail = saved.EquippedTrail
+						end
 					end
 					if type(saved.RedeemedCodes) == "table" then
 						for codeKey, redeemed in pairs(saved.RedeemedCodes) do
@@ -3823,11 +4271,14 @@ function DataManager.SavePlayer(player: Player): boolean
 		TrollCharges = prof.TrollCharges,
 		HasMagnetGloves = prof.HasMagnetGloves,
 		HasSpikedBoots = prof.HasSpikedBoots,
+		HasLuckyCharm = prof.HasLuckyCharm,
 		HasJetpackPass = prof.HasJetpackPass,
 		HasGoldenVIP = prof.HasGoldenVIP,
 		HasHeavyHelmet = prof.HasHeavyHelmet,
 		UnlockedRopeSkins = cloneBoolMap(prof.UnlockedRopeSkins),
 		EquippedRopeSkin = prof.EquippedRopeSkin,
+		UnlockedTrails = cloneBoolMap(prof.UnlockedTrails),
+		EquippedTrail = prof.EquippedTrail,
 		RedeemedCodes = cloneBoolMap(prof.RedeemedCodes),
 		LoggedOnboardingSteps = cloneBoolMap(prof.LoggedOnboardingSteps),
 		DailyQuestDay = prof.DailyQuestDay,
@@ -3851,11 +4302,14 @@ function DataManager.SavePlayer(player: Player): boolean
 					TrollCharges = payload.TrollCharges,
 					HasMagnetGloves = payload.HasMagnetGloves,
 					HasSpikedBoots = payload.HasSpikedBoots,
+					HasLuckyCharm = payload.HasLuckyCharm,
 					HasJetpackPass = payload.HasJetpackPass,
 					HasGoldenVIP = payload.HasGoldenVIP,
 					HasHeavyHelmet = payload.HasHeavyHelmet,
 					UnlockedRopeSkins = cloneBoolMap(payload.UnlockedRopeSkins),
 					EquippedRopeSkin = payload.EquippedRopeSkin,
+					UnlockedTrails = cloneBoolMap(payload.UnlockedTrails),
+					EquippedTrail = payload.EquippedTrail,
 					RedeemedCodes = cloneBoolMap(payload.RedeemedCodes),
 					LoggedOnboardingSteps = cloneBoolMap(payload.LoggedOnboardingSteps),
 					DailyQuestDay = payload.DailyQuestDay,
@@ -3889,6 +4343,7 @@ function DataManager.SavePlayer(player: Player): boolean
 
 					merged.HasMagnetGloves = merged.HasMagnetGloves or oldRaw.HasMagnetGloves == true
 					merged.HasSpikedBoots = merged.HasSpikedBoots or oldRaw.HasSpikedBoots == true
+					merged.HasLuckyCharm = merged.HasLuckyCharm or oldRaw.HasLuckyCharm == true
 					merged.HasJetpackPass = merged.HasJetpackPass or oldRaw.HasJetpackPass == true
 					merged.HasGoldenVIP = merged.HasGoldenVIP or oldRaw.HasGoldenVIP == true
 					merged.HasHeavyHelmet = merged.HasHeavyHelmet or oldRaw.HasHeavyHelmet == true
@@ -3897,6 +4352,13 @@ function DataManager.SavePlayer(player: Player): boolean
 						for skinId, owned in pairs(oldRaw.UnlockedRopeSkins) do
 							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
 								merged.UnlockedRopeSkins[skinId] = true
+							end
+						end
+					end
+					if type(oldRaw.UnlockedTrails) == "table" then
+						for trailId, owned in pairs(oldRaw.UnlockedTrails) do
+							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
+								merged.UnlockedTrails[trailId] = true
 							end
 						end
 					end
@@ -4138,12 +4600,27 @@ function DataManager.RecordTeammateRescue(player: Player): (number, boolean)
 	return prof.RescuesCompleted, unlockedGuardian
 end
 
+function DataManager.ComputeCoinMultiplier(player: Player): number
+	local prof = profiles[player]
+	if not prof then
+		return 1.0
+	end
+	local mult = 1.0
+	if prof.HasGoldenVIP then
+		mult *= 1.5
+	end
+	if prof.HasLuckyCharm then
+		mult *= 1.15
+	end
+	return mult
+end
+
 function DataManager.AddCoins(player: Player, baseCoins: number, ignoreVipMult: boolean?, sourceSku: string?)
 	local prof = profiles[player]
 	if not prof or baseCoins <= 0 then
 		return
 	end
-	local mult = if (not ignoreVipMult) and prof.HasGoldenVIP then 1.5 else 1.0
+	local mult = if ignoreVipMult then 1.0 else DataManager.ComputeCoinMultiplier(player)
 	local actualAdded = math.floor(baseCoins * mult)
 	if actualAdded <= 0 then
 		return
@@ -4305,6 +4782,15 @@ type GlassTileRecord = {
 	LastFlashState: boolean,
 }
 
+type MeteorRecord = {
+	Ring: Part,
+	Rock: Part?,
+	TargetPos: Vector3,
+	SpawnClock: number,
+	ImpactAt: number,
+	Impacted: boolean,
+}
+
 local GLASS_INTACT_COLOR = Color3.fromRGB(150, 232, 255)
 local GLASS_CRACK_BRIGHT = Color3.fromRGB(255, 110, 95)
 local GLASS_CRACK_DARK = Color3.fromRGB(220, 62, 62)
@@ -4317,14 +4803,54 @@ local lastHazardHitByPlayer: { [Player]: number } = {}
 local lastCrateHitByHazard: { [BasePart]: number } = {}
 local lastBounceByPlayer: { [Player]: number } = {}
 local activeBoulders: { BoulderRecord } = {}
+local activeMeteors: { MeteorRecord } = {}
 local windTimer = 0
 local windWarnedThisCycle = false
 local windDirection = 1
 local boulderSpawnAcc = 0
+local meteorSpawnAcc = 0
 local lastBoulderBannerClock = 0
 local stormModeActive = false
+local activeRunModifierId = "Normal"
 local pendulumSimClock = 0
 local spinnerSimClock = 0
+
+function HazardDirector.GetActiveRunModifier(): GameConfig.RunModifierSpec
+	return GameConfig.RUN_MODIFIERS[activeRunModifierId] or GameConfig.RUN_MODIFIERS.Normal
+end
+
+function HazardDirector.SetRunModifier(modId: string): GameConfig.RunModifierSpec
+	local spec = GameConfig.RUN_MODIFIERS[modId] or GameConfig.RUN_MODIFIERS.Normal
+	activeRunModifierId = spec.Id
+	Workspace.Gravity = spec.Gravity
+	CargoAndRopeService.SetRunBrakeScale(spec.SlipperyBrakeScale)
+	meteorSpawnAcc = 0
+	return spec
+end
+
+function HazardDirector.RollNextRunModifier(): GameConfig.RunModifierSpec
+	local totalWeight = 0
+	for _, id in ipairs(GameConfig.RUN_MODIFIER_ORDER) do
+		local spec = GameConfig.RUN_MODIFIERS[id]
+		if spec then
+			totalWeight += spec.Weight
+		end
+	end
+	local roll = math.random() * math.max(1, totalWeight)
+	local acc = 0
+	local chosenId = "Normal"
+	for _, id in ipairs(GameConfig.RUN_MODIFIER_ORDER) do
+		local spec = GameConfig.RUN_MODIFIERS[id]
+		if spec then
+			acc += spec.Weight
+			if roll <= acc then
+				chosenId = id
+				break
+			end
+		end
+	end
+	return HazardDirector.SetRunModifier(chosenId)
+end
 
 function HazardDirector.SetStormMode(enabled: boolean)
 	stormModeActive = enabled
@@ -4663,6 +5189,149 @@ function HazardDirector.CleanupPlayer(player: Player)
 end
 
 -- Dọn sạch Đá Tảng đang lăn & phục hồi toàn bộ Cầu Kính khi mở hợp đồng chuyến hàng mới
+local function isSafeCheckpointZ(z: number): boolean
+	if z >= -22 then
+		return true
+	end
+	for cpIdx = 1, 5 do
+		local cpZ = -cpIdx * GameConfig.CHECKPOINT_INTERVAL_M * GameConfig.STUDS_PER_METER
+		if math.abs(z - cpZ) <= 20 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Biến thể Mưa Thiên Thạch: vòng tròn đỏ Neon cảnh báo 1.45s -> rơi thiên thạch + tự dọn Debris sạch 100%!
+local function stepMeteorShower(dt: number, now: number, crate: BasePart?, enabled: boolean)
+	local dynFolder = dynamicHazardsFolder
+	if not dynFolder then
+		return
+	end
+
+	if enabled and crate and (not CargoAndRopeService.IsDeliveryFinished()) and crate.Position.Z < -22 and crate.Position.Z > -1476 and crate.Position.Y > -4 then
+		meteorSpawnAcc += dt
+		local interval = if stormModeActive then 3.8 else 4.8
+		if meteorSpawnAcc >= interval then
+			meteorSpawnAcc = 0
+			local targetZ = math.clamp(crate.Position.Z - math.random(10, 24), -1474, -26)
+			if not isSafeCheckpointZ(targetZ) then
+				local targetX = math.clamp(crate.Position.X + math.random(-7, 7), -7.5, 7.5)
+				local targetPos = Vector3.new(targetX, 0.08, targetZ)
+
+				local ring = Instance.new("Part")
+				ring.Name = "MeteorWarningRing"
+				ring.Shape = Enum.PartType.Cylinder
+				ring.Size = Vector3.new(0.14, 10.5, 10.5)
+				ring.CFrame = CFrame.new(targetPos) * CFrame.Angles(0, 0, math.pi * 0.5)
+				ring.Color = Color3.fromRGB(255, 75, 55)
+				ring.Material = Enum.Material.Neon
+				ring.Transparency = 0.35
+				ring.Anchored = true
+				ring.CanCollide = false
+				ring.CanQuery = false
+				ring.CanTouch = false
+				ring.CastShadow = false
+				ring.Parent = dynFolder
+				Debris:AddItem(ring, 3.0)
+
+				playDetachedSoundAt(GameConfig.SOUNDS.RopeSnap, targetPos, 0.45, 1.85)
+				table.insert(activeMeteors, {
+					Ring = ring,
+					Rock = nil,
+					TargetPos = targetPos,
+					SpawnClock = now,
+					ImpactAt = now + 1.45,
+					Impacted = false,
+				})
+			end
+		end
+	end
+
+	for idx = #activeMeteors, 1, -1 do
+		local m = activeMeteors[idx]
+		if not m.Ring.Parent then
+			if m.Rock and m.Rock.Parent then
+				m.Rock:Destroy()
+			end
+			table.remove(activeMeteors, idx)
+		elseif not m.Impacted then
+			local remain = m.ImpactAt - now
+			local pulse = (math.floor(now * 10) % 2) == 0
+			m.Ring.Transparency = if pulse then 0.22 else 0.52
+
+			-- Sinh viên thiên thạch lao xuống trong 0.35s cuối trước khi chạm mặt cầu
+			if remain <= 0.35 then
+				if not m.Rock then
+					local rock = Instance.new("Part")
+					rock.Name = "MeteorProjectile"
+					rock.Shape = Enum.PartType.Ball
+					rock.Size = Vector3.new(4.4, 4.4, 4.4)
+					rock.Color = Color3.fromRGB(255, 125, 45)
+					rock.Material = Enum.Material.Neon
+					rock.Anchored = true
+					rock.CanCollide = false
+					rock.CanQuery = false
+					rock.CanTouch = false
+					rock.CastShadow = false
+					rock.Position = m.TargetPos + Vector3.new(0, 52, 0)
+					rock.Parent = dynFolder
+					Debris:AddItem(rock, 2.0)
+					m.Rock = rock
+				end
+				if m.Rock and m.Rock.Parent then
+					local alpha = math.clamp(1 - (remain / 0.35), 0, 1)
+					m.Rock.Position = m.TargetPos + Vector3.new(0, 52 * (1 - alpha) + 2.0, 0)
+				end
+			end
+
+			if remain <= 0 then
+				m.Impacted = true
+				playDetachedSoundAt(GameConfig.SOUNDS.CrateExplosion, m.TargetPos, 0.52, 1.35)
+				if m.Rock and m.Rock.Parent then
+					m.Rock.Position = m.TargetPos + Vector3.new(0, 2.0, 0)
+					m.Rock.Transparency = 0.85
+					local burst = Instance.new("ParticleEmitter")
+					burst.Color = ColorSequence.new(Color3.fromRGB(255, 195, 65), Color3.fromRGB(255, 65, 35))
+					burst.Size = NumberSequence.new(1.5, 0.1)
+					burst.Lifetime = NumberRange.new(0.25, 0.55)
+					burst.Speed = NumberRange.new(14, 28)
+					burst.SpreadAngle = Vector2.new(360, 360)
+					burst.Enabled = false
+					burst.Parent = m.Rock
+					burst:Emit(16)
+					Debris:AddItem(m.Rock, 0.8)
+				end
+				m.Ring:Destroy()
+
+				-- Hất ngã người chơi & thùng hàng trong bán kính nổ 6.2 studs
+				for _, plr in ipairs(Players:GetPlayers()) do
+					local c = plr.Character
+					local r = if c then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+					local hum = if c then c:FindFirstChildOfClass("Humanoid") else nil
+					if r and hum and hum.Health > 0 and (not lastHazardHitByPlayer[plr] or (now - lastHazardHitByPlayer[plr]) > 0.8) then
+						local diff = r.Position - m.TargetPos
+						if Vector3.new(diff.X, 0, diff.Z).Magnitude <= 6.2 and math.abs(diff.Y) <= 7.0 then
+							lastHazardHitByPlayer[plr] = now
+							local pushDir = if diff.Magnitude > 0.1 then (diff + Vector3.new(0, 4.5, 0)).Unit else Vector3.new(0, 1, 0)
+							RagdollManager.TriggerTumble(plr, pushDir * 44)
+						end
+					end
+				end
+
+				if crate and (not CargoAndRopeService.IsDeliveryFinished()) then
+					local cDiff = crate.Position - m.TargetPos
+					if Vector3.new(cDiff.X, 0, cDiff.Z).Magnitude <= 6.0 and math.abs(cDiff.Y) <= 6.5 then
+						local pushDir = if cDiff.Magnitude > 0.1 then (cDiff + Vector3.new(0, 3.2, 0)).Unit else Vector3.new(0, 1, 0)
+						CargoAndRopeService.ApplyHazardHit(pushDir * 24, 18)
+					end
+				end
+				table.remove(activeMeteors, idx)
+			end
+		end
+	end
+end
+
 function HazardDirector.ResetDynamicHazards()
 	for idx = #activeBoulders, 1, -1 do
 		local rec = activeBoulders[idx]
@@ -4672,6 +5341,18 @@ function HazardDirector.ResetDynamicHazards()
 		table.remove(activeBoulders, idx)
 	end
 	boulderSpawnAcc = math.max(0, GameConfig.HAZARDS.RollingBoulder.SpawnIntervalSeconds - 1.5)
+
+	for idx = #activeMeteors, 1, -1 do
+		local m = activeMeteors[idx]
+		if m.Ring.Parent then
+			m.Ring:Destroy()
+		end
+		if m.Rock and m.Rock.Parent then
+			m.Rock:Destroy()
+		end
+		table.remove(activeMeteors, idx)
+	end
+	meteorSpawnAcc = 0
 
 	for _, rec in ipairs(glassTiles) do
 		rec.State = 0
@@ -4693,9 +5374,10 @@ function HazardDirector.Step(dt: number)
 	local crate = Workspace:FindFirstChild("ActiveCargoCrate") :: BasePart?
 
 	-- 1. Cơn Gió Tạt Ngang trên Cầu Treo Chặng 1 & Sàn Băng Chặng 3 (Bình thường 9s, Bão Tố 6.5s — luôn cảnh báo trước 2s!)
+	local activeMod = HazardDirector.GetActiveRunModifier()
 	local windCycleSec = if stormModeActive then GameConfig.STORM_MODE.WindCycleSeconds else 9.0
 	local windWarnAtSec = math.max(1.0, windCycleSec - 2.0)
-	local windForceMult = if stormModeActive then GameConfig.STORM_MODE.WindForceMultiplier else 1.0
+	local windForceMult = (if stormModeActive then GameConfig.STORM_MODE.WindForceMultiplier else 1.0) * activeMod.WindForceMultiplier
 
 	windTimer += dt
 	local nextDir = -windDirection
@@ -4838,6 +5520,9 @@ function HazardDirector.Step(dt: number)
 
 	-- 5. Cầu Kính Vỡ Update 1.1 ở nửa sau Chặng 3 (Z: -755 -> -885)
 	stepGlassBridgeTiles(t, crate)
+
+	-- 6. Biến Thể Mưa Thiên Thạch (chỉ kích hoạt khi chuyến hàng quay trúng MeteorShower!)
+	stepMeteorShower(dt, t, crate, activeMod.EnableMeteors)
 end
 
 return HazardDirector
@@ -4874,6 +5559,7 @@ RemotesInit.GetFolder()
 local courseFolder = CourseBuilder.BuildCourse()
 DataManager.Init()
 HazardDirector.Init(courseFolder)
+HazardDirector.SetRunModifier("Normal")
 MonetizationService.Init()
 CargoAndRopeService.SetOnPlayerProgressChanged(MonetizationService.SyncPerks)
 CargoAndRopeService.SpawnCrateAtCurrentCheckpoint(false)
@@ -4904,7 +5590,7 @@ if stormPrompt then
 		lastStormToggleClock = now
 		local nextEnabled = not HazardDirector.IsStormMode()
 		HazardDirector.SetStormMode(nextEnabled)
-		CourseBuilder.SetStormModeVisuals(courseFolder, nextEnabled)
+		CourseBuilder.ApplyAtmosphereForRun(courseFolder, nextEnabled, HazardDirector.GetActiveRunModifier().Id)
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 			if nextEnabled
 				then player.DisplayName .. " đã BẬT CHẾ ĐỘ ĐÈO BÃO TỐ! Gió & Đá mạnh hơn — Thưởng x1.5 Xu ở Đích 500M!"
@@ -5126,10 +5812,12 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local coopMult = 1.0 + math.max(0, activeCarriers - 1) * 0.25
 		local isStorm = HazardDirector.IsStormMode()
 		local stormMult = if isStorm then GameConfig.STORM_MODE.RewardMultiplier else 1.0
+		local activeMod = HazardDirector.GetActiveRunModifier()
+		local modMult = activeMod.RewardMultiplier
 		local integrityPct = tonumber(snap.IntegrityPct) or 0
 		local isPerfect = integrityPct >= GameConfig.CRATE.PerfectDeliveryMinPct
 		local perfectMult = if isPerfect then GameConfig.CRATE.PerfectDeliveryMultiplier else 1.0
-		local totalReward = math.floor((tonumber(snap.BaseReward) or 150) * coopMult * stormMult * perfectMult)
+		local totalReward = math.floor((tonumber(snap.BaseReward) or 150) * coopMult * stormMult * modMult * perfectMult)
 		local contributorNames = CargoAndRopeService.GetContributorNames()
 		local runSeconds = tonumber(snap.RunSeconds) or 0
 		local usedAirLift = snap.UsedAirLift == true
@@ -5138,7 +5826,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local prof = DataManager.GetProfile(plr)
 			local isVIP = prof ~= nil and prof.HasGoldenVIP
-			local actualCoins = math.floor(totalReward * (if isVIP then 1.5 else 1.0))
+			local actualCoins = math.floor(totalReward * DataManager.ComputeCoinMultiplier(plr))
 
 			DataManager.RecordDeliveryWin(plr, totalReward)
 			local isNewBestRun = false
@@ -5192,6 +5880,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 				BaseTeamReward = totalReward,
 				HasVIP = isVIP,
 				IsStormMode = isStorm,
+				ModifierName = activeMod.DisplayName,
+				ModifierTag = activeMod.ShortTag,
+				ModifierMultiplier = modMult,
 				IsPerfectDelivery = isPerfect,
 				IntegrityPct = integrityPct,
 				RunSeconds = runSeconds,
@@ -5208,6 +5899,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local bonusTags = ""
 		if isStorm then
 			bonusTags ..= " + Bão Tố x1.5"
+		end
+		if modMult > 1.0 and activeMod.ShortTag ~= "" then
+			bonusTags ..= " + " .. activeMod.ShortTag
 		end
 		if isPerfect then
 			bonusTags ..= " + Hoàn Hảo +20%"
@@ -5226,23 +5920,40 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 		task.delay(GameConfig.INTERMISSION_SECONDS, function()
 			HazardDirector.ResetDynamicHazards()
+			local nextMod = HazardDirector.RollNextRunModifier()
 			CargoAndRopeService.ResetFullRun()
 			CourseBuilder.SyncUnlockedCheckpoints(courseFolder, 0, nil)
+			CourseBuilder.ApplyAtmosphereForRun(courseFolder, HazardDirector.IsStormMode(), nextMod.Id)
 			CourseBuilder.UpdateCargoSelectorSign(courseFolder, CargoAndRopeService.GetActiveCargoSpec())
 			lastKnownCpMeters = 0
 			resettingNextContract = false
 			summaryEvent:FireAllClients({ Action = "Hide" })
-			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				"KIỆN HÀNG MỚI ĐÃ XUẤT KHO TẠI TRẠM 0M! Cùng móc dây [R] và khiêng lên đèo!",
-				Color3.fromRGB(115, 230, 255)
-			)
+			if nextMod.Id ~= "Normal" then
+				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+					string.format(
+						"CHUYẾN MỚI TẠI TRẠM 0M — BIẾN THỂ [%s]: %s",
+						nextMod.DisplayName,
+						nextMod.Description
+					),
+					nextMod.Color
+				)
+			else
+				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+					"KIỆN HÀNG MỚI ĐÃ XUẤT KHO TẠI TRẠM 0M! Cùng móc dây [R] và khiêng lên đèo!",
+					Color3.fromRGB(115, 230, 255)
+				)
+			end
 		end)
 	end
 
 	hudAcc += dt
 	if hudAcc >= 0.2 and snap.TargetMeters then
 		hudAcc = 0
+		local activeMod = HazardDirector.GetActiveRunModifier()
 		snap.IsStormMode = HazardDirector.IsStormMode()
+		snap.ModifierId = activeMod.Id
+		snap.ModifierTag = activeMod.ShortTag
+		snap.ModifierName = activeMod.DisplayName
 		RemotesInit.GetEvent("DeliveryStateUpdate"):FireAllClients(snap)
 	end
 end)
@@ -5305,6 +6016,7 @@ function MonetizationService.SyncPerks(player: Player)
 		hum.WalkSpeed = RagdollManager.ComputeWalkSpeed(player)
 	end
 	RagdollManager.RefreshCarrierBadge(player)
+	RagdollManager.RefreshCarrierTrail(player)
 
 	local canClaimLogin, loginDay, loginClaimedCount = DataManager.GetDailyLoginStatus(player)
 
@@ -5314,6 +6026,7 @@ function MonetizationService.SyncPerks(player: Player)
 		HasHelmet = prof.HasHeavyHelmet,
 		HasGloves = prof.HasMagnetGloves,
 		HasBoots = prof.HasSpikedBoots,
+		HasLuckyCharm = prof.HasLuckyCharm,
 		TrollCharges = prof.TrollCharges,
 		Coins = prof.DeliveryCoins,
 		DeliveriesCompleted = prof.DeliveriesCompleted,
@@ -5321,6 +6034,8 @@ function MonetizationService.SyncPerks(player: Player)
 		BestRunSeconds = prof.BestRunSeconds,
 		UnlockedRopeSkins = prof.UnlockedRopeSkins,
 		EquippedRopeSkin = prof.EquippedRopeSkin,
+		UnlockedTrails = prof.UnlockedTrails,
+		EquippedTrail = prof.EquippedTrail,
 		DailyQuestProgress = prof.DailyQuestProgress,
 		DailyQuestClaimed = prof.DailyQuestClaimed,
 		DailyLoginCanClaim = canClaimLogin,
@@ -5435,7 +6150,11 @@ function MonetizationService.Init()
 			return
 		end
 
-		if (upgId == "MagnetGloves" and prof.HasMagnetGloves) or (upgId == "SpikedBoots" and prof.HasSpikedBoots) then
+		if
+			(upgId == "MagnetGloves" and prof.HasMagnetGloves)
+			or (upgId == "SpikedBoots" and prof.HasSpikedBoots)
+			or (upgId == "LuckyCharm" and prof.HasLuckyCharm)
+		then
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
 				"Bạn đã sở hữu nâng cấp vĩnh viễn này rồi!",
@@ -5466,6 +6185,8 @@ function MonetizationService.Init()
 			prof.HasMagnetGloves = true
 		elseif upgId == "SpikedBoots" then
 			prof.HasSpikedBoots = true
+		elseif upgId == "LuckyCharm" then
+			prof.HasLuckyCharm = true
 		elseif upgId == "BubbleWrapPatch" then
 			CargoAndRopeService.HealAndShieldCrate(50, 0)
 		end
@@ -5479,14 +6200,60 @@ function MonetizationService.Init()
 		)
 	end)
 
-	-- 1B. Mở khóa & Trang bị Hiệu Ứng Dây Thừng Cá Nhân (F2P Xu Giao Hàng + chuyển qua lại Dây Vàng VIP)
+	-- 1B. Mở khóa & Trang bị Hiệu Ứng Dây Thừng & Vệt Chạy 3D Cá Nhân (F2P Xu Giao Hàng + Dây Vàng VIP)
 	RemotesInit.GetEvent("RopeSkinRequest").OnServerEvent:Connect(function(player: Player, skinId: any)
-		if typeof(skinId) ~= "string" or not checkShopRateLimit(player) then
+		if typeof(skinId) ~= "string" or #skinId > 40 or not checkShopRateLimit(player) then
 			return
 		end
-		local spec = GameConfig.ROPE_SKINS[skinId]
 		local prof = DataManager.GetProfile(player)
-		if not spec or not prof then
+		if not prof then
+			return
+		end
+
+		-- Hỗ trợ mua & trang bị Vệt Chạy 3D ("Trail:<trailId>") mà không cần thêm RemoteEvent thừa!
+		if string.sub(skinId, 1, 6) == "Trail:" then
+			local trailId = string.sub(skinId, 7)
+			local tSpec = GameConfig.CARRIER_TRAILS[trailId]
+			if not tSpec then
+				return
+			end
+			local ownedTrail = (trailId == "None") or (prof.UnlockedTrails[trailId] == true)
+			if ownedTrail then
+				prof.UnlockedTrails[trailId] = true
+				prof.EquippedTrail = trailId
+				RagdollManager.RefreshCarrierTrail(player)
+				MonetizationService.SyncPerks(player)
+				DataManager.RequestSave(player)
+				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+					player,
+					if trailId == "None" then "Đã tắt Vệt Chạy 3D!" else "Đã trang bị: " .. tSpec.DisplayName .. "!",
+					tSpec.ColorStart
+				)
+				return
+			end
+			if not DataManager.SpendCoins(player, tSpec.CostCoins, "CarrierTrail_" .. trailId) then
+				RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+					player,
+					string.format("Chưa đủ Xu Giao Hàng! Cần %d Xu để mở %s (Hiện có: %d).", tSpec.CostCoins, tSpec.DisplayName, prof.DeliveryCoins),
+					Color3.fromRGB(255, 95, 85)
+				)
+				return
+			end
+			prof.UnlockedTrails[trailId] = true
+			prof.EquippedTrail = trailId
+			RagdollManager.RefreshCarrierTrail(player)
+			MonetizationService.SyncPerks(player)
+			DataManager.RequestSave(player)
+			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
+				player,
+				"Mở khóa & trang bị thành công: " .. tSpec.DisplayName .. "!",
+				tSpec.ColorStart
+			)
+			return
+		end
+
+		local spec = GameConfig.ROPE_SKINS[skinId]
+		if not spec then
 			return
 		end
 
@@ -5912,6 +6679,82 @@ function RagdollManager.RefreshCarrierBadge(player: Player)
 				else Color3.fromRGB(215, 238, 255)
 		end
 	end
+end
+
+-- Gắn / cập nhật Vệt Chạy 3D (Native GPU Trail trên HumanoidRootPart, 0 chi phí Heartbeat -> giữ 60 FPS Mobile!)
+function RagdollManager.RefreshCarrierTrail(player: Player)
+	local prof = DataManager.GetProfile(player)
+	local char = player.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if not prof or not root then
+		return
+	end
+
+	local oldTrail = root:FindFirstChild("CarrierTrailFX")
+	if oldTrail then
+		oldTrail:Destroy()
+	end
+	local oldTop = root:FindFirstChild("CarrierTrailAttTop")
+	local oldBot = root:FindFirstChild("CarrierTrailAttBot")
+
+	local trailId = prof.EquippedTrail or "None"
+	local spec = GameConfig.CARRIER_TRAILS[trailId]
+	if not spec or trailId == "None" then
+		if oldTop then
+			oldTop:Destroy()
+		end
+		if oldBot then
+			oldBot:Destroy()
+		end
+		return
+	end
+
+	local attTop = if oldTop and oldTop:IsA("Attachment") then oldTop else Instance.new("Attachment")
+	attTop.Name = "CarrierTrailAttTop"
+	attTop.Position = Vector3.new(0, 1.05, 0)
+	attTop.Parent = root
+
+	local attBot = if oldBot and oldBot:IsA("Attachment") then oldBot else Instance.new("Attachment")
+	attBot.Name = "CarrierTrailAttBot"
+	attBot.Position = Vector3.new(0, -1.05, 0)
+	attBot.Parent = root
+
+	local trail = Instance.new("Trail")
+	trail.Name = "CarrierTrailFX"
+	trail.Attachment0 = attTop
+	trail.Attachment1 = attBot
+	trail.Lifetime = 0.44
+	trail.MinLength = 0.2
+	trail.LightEmission = 0.85
+	trail.FaceCamera = true
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.14),
+		NumberSequenceKeypoint.new(0.6, 0.45),
+		NumberSequenceKeypoint.new(1, 1.0),
+	})
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.0),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+
+	if spec.IsRainbow then
+		trail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 78, 92)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 215, 65)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(72, 242, 155)),
+			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(72, 185, 255)),
+			ColorSequenceKeypoint.new(1.0, Color3.fromRGB(195, 110, 255)),
+		})
+	elseif spec.ColorMid then
+		trail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, spec.ColorStart),
+			ColorSequenceKeypoint.new(0.5, spec.ColorMid),
+			ColorSequenceKeypoint.new(1.0, spec.ColorEnd),
+		})
+	else
+		trail.Color = ColorSequence.new(spec.ColorStart, spec.ColorEnd)
+	end
+	trail.Parent = root
 end
 
 function RagdollManager.SendClientPush(player: Player, mode: string, velocityDelta: Vector3, duration: number?)
@@ -6606,7 +7449,7 @@ local function refreshResponsiveScale()
 	end
 	local vp = cam.ViewportSize
 	local minRatio = math.min(vp.X / 920, vp.Y / 520)
-	uiScale.Scale = math.clamp(minRatio, 0.68, 1.05)
+	uiScale.Scale = math.clamp(minRatio, 0.72, 1.05)
 end
 
 local cameraConn: RBXScriptConnection? = nil
@@ -6706,11 +7549,12 @@ type MutedSoundEntry = {
 	Volume: number,
 	Conn: RBXScriptConnection,
 }
+local audioMode = 0 -- 0 = LOA (Nhạc + Gió + SFX), 1 = SFX (Chỉ hiệu ứng), 2 = TẮT (Im lặng)
 local isSfxMuted = false
 local isStormAmbient = false
 local mutedSounds: { [Sound]: MutedSoundEntry } = {}
 
--- Âm thanh gió núi nền dịu nhẹ (2D trong SoundService, tự tăng lực trong Đèo Bão Tố và tắt hoàn toàn theo nút LOA / TẮT!)
+-- Âm thanh gió núi nền dịu nhẹ, nhạc nền BGM phiêu lưu & hiệu ứng chạm UI tái sử dụng (2D trong SoundService -> 0 Instance.new mỗi khung!)
 local existingAmbientWind = SoundService:FindFirstChild("AmbientMountainWind")
 if existingAmbientWind then
 	existingAmbientWind:Destroy()
@@ -6720,19 +7564,56 @@ ambientWindSound.Name = "AmbientMountainWind"
 ambientWindSound.SoundId = GameConfig.SOUNDS.WindGust
 ambientWindSound.Looped = true
 ambientWindSound.PlaybackSpeed = 0.55
-ambientWindSound.Volume = 0.055
+ambientWindSound.Volume = 0.05
 ambientWindSound.Parent = SoundService
 ambientWindSound:Play()
 
-local function refreshAmbientWind()
+local existingBgm = SoundService:FindFirstChild("DeliveryBackgroundMusic")
+if existingBgm then
+	existingBgm:Destroy()
+end
+local bgmSound = Instance.new("Sound")
+bgmSound.Name = "DeliveryBackgroundMusic"
+bgmSound.SoundId = GameConfig.SOUNDS.BackgroundMusic
+bgmSound.Looped = true
+bgmSound.PlaybackSpeed = 1.0
+bgmSound.Volume = 0.20
+bgmSound.Parent = SoundService
+bgmSound:Play()
+
+local existingUiSfx = SoundService:FindFirstChild("DeliveryUIFeedback")
+if existingUiSfx then
+	existingUiSfx:Destroy()
+end
+local uiFeedbackSound = Instance.new("Sound")
+uiFeedbackSound.Name = "DeliveryUIFeedback"
+uiFeedbackSound.SoundId = GameConfig.SOUNDS.CheckpointChime
+uiFeedbackSound.Volume = 0.22
+uiFeedbackSound.Parent = SoundService
+
+local function playUiFeedback(pitch: number?, volume: number?)
 	if isSfxMuted then
+		return
+	end
+	uiFeedbackSound.PlaybackSpeed = pitch or 1.45
+	uiFeedbackSound.Volume = volume or 0.20
+	uiFeedbackSound:Play()
+end
+
+local function refreshAmbientWind()
+	if audioMode ~= 0 then
 		ambientWindSound.Volume = 0
+		bgmSound.Volume = 0
 	elseif isStormAmbient then
-		ambientWindSound.Volume = 0.125
+		ambientWindSound.Volume = 0.115
 		ambientWindSound.PlaybackSpeed = 0.82
+		bgmSound.Volume = 0.22
+		bgmSound.PlaybackSpeed = 1.08
 	else
-		ambientWindSound.Volume = 0.055
+		ambientWindSound.Volume = 0.05
 		ambientWindSound.PlaybackSpeed = 0.55
+		bgmSound.Volume = 0.20
+		bgmSound.PlaybackSpeed = 1.0
 	end
 end
 
@@ -6759,17 +7640,9 @@ Workspace.DescendantAdded:Connect(function(inst: Instance)
 end)
 
 btnMuteSfx.Activated:Connect(function()
-	isSfxMuted = not isSfxMuted
-	if isSfxMuted then
-		btnMuteSfx.Text = "TẮT"
-		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(132, 46, 52)
-		btnMuteSfx.TextColor3 = Color3.fromRGB(255, 215, 215)
-		for _, desc in ipairs(Workspace:GetDescendants()) do
-			if desc:IsA("Sound") then
-				muteSingleSound(desc)
-			end
-		end
-	else
+	audioMode = (audioMode + 1) % 3
+	isSfxMuted = (audioMode == 2)
+	if audioMode == 0 then
 		btnMuteSfx.Text = "LOA"
 		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(38, 92, 68)
 		btnMuteSfx.TextColor3 = Color3.fromRGB(220, 255, 232)
@@ -6780,6 +7653,21 @@ btnMuteSfx.Activated:Connect(function()
 			end
 		end
 		table.clear(mutedSounds)
+		playUiFeedback(1.5, 0.18)
+	elseif audioMode == 1 then
+		btnMuteSfx.Text = "SFX"
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(48, 86, 138)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(215, 238, 255)
+		playUiFeedback(1.3, 0.16)
+	else
+		btnMuteSfx.Text = "TẮT"
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(132, 46, 52)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(255, 215, 215)
+		for _, desc in ipairs(Workspace:GetDescendants()) do
+			if desc:IsA("Sound") then
+				muteSingleSound(desc)
+			end
+		end
 	end
 	refreshAmbientWind()
 end)
@@ -7190,15 +8078,23 @@ end
 addSectionHeader("NÂNG CẤP SHIPPER BẰNG XU GIAO HÀNG")
 
 local rowGloves = addRow("[XU: 150] Găng Tay Nam Châm (+25% Lực Kéo Vĩnh Viễn)", Color3.fromRGB(45, 115, 130), function()
+	playUiFeedback(1.6, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("MagnetGloves")
 end)
 
 local rowBoots = addRow("[XU: 220] Giày Đinh Leo Đèo (+Tốc Chạy & Đứng Dậy 1.25s)", Color3.fromRGB(65, 120, 75), function()
+	playUiFeedback(1.6, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("SpikedBoots")
 end)
 
 addRow("[XU: 110] Bọc Bong Bóng Chống Sốc (+50% Độ Bền Thùng)", Color3.fromRGB(95, 95, 145), function()
+	playUiFeedback(1.55, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("BubbleWrapPatch")
+end)
+
+local rowLuckyCharm = addRow("[XU: 600] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)", Color3.fromRGB(165, 118, 32), function()
+	playUiFeedback(1.65, 0.20)
+	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("LuckyCharm")
 end)
 
 addSectionHeader("BỘ SƯU TẬP HIỆU ỨNG DÂY THỪNG CÁ NHÂN")
@@ -7221,7 +8117,34 @@ for _, skinId in ipairs(GameConfig.ROPE_SKIN_ORDER) do
 			else string.format("[XU: %d] %s", skinSpec.CostCoins, skinSpec.DisplayName)
 		local targetSkinId = skinId
 		ropeSkinButtons[skinId] = addRow(initLabel, ropeSkinBgColors[skinId] or Color3.fromRGB(65, 85, 110), function()
+			playUiFeedback(1.6, 0.18)
 			RemotesInit.GetEvent("RopeSkinRequest"):FireServer(targetSkinId)
+		end)
+	end
+end
+
+addSectionHeader("VỆT CHẠY 3D CÁ NHÂN (CÀY XU DÀI HẠN)")
+
+local trailButtons: { [string]: TextButton } = {}
+local trailBgColors: { [string]: Color3 } = {
+	None = Color3.fromRGB(66, 76, 94),
+	CloudMist = Color3.fromRGB(64, 118, 156),
+	CyberBolt = Color3.fromRGB(32, 114, 175),
+	SolarFlame = Color3.fromRGB(178, 84, 28),
+	GalaxyStar = Color3.fromRGB(118, 56, 172),
+	RainbowSummit = Color3.fromRGB(165, 58, 126),
+}
+
+for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
+	local tSpec = GameConfig.CARRIER_TRAILS[trailId]
+	if tSpec then
+		local initLabel = if trailId == "None"
+			then "[ĐANG DÙNG] " .. tSpec.DisplayName
+			else string.format("[XU: %d] %s", tSpec.CostCoins, tSpec.DisplayName)
+		local targetTrailId = trailId
+		trailButtons[trailId] = addRow(initLabel, trailBgColors[trailId] or Color3.fromRGB(72, 86, 118), function()
+			playUiFeedback(1.68, 0.20)
+			RemotesInit.GetEvent("RopeSkinRequest"):FireServer("Trail:" .. targetTrailId)
 		end)
 	end
 end
@@ -7871,6 +8794,7 @@ btnTroll.Activated:Connect(function()
 end)
 local function toggleShopModal()
 	local nextVisible = not shopModal.Visible
+	playUiFeedback(if nextVisible then 1.48 else 1.2, 0.16)
 	if not nextVisible then
 		codeBox:ReleaseFocus()
 	end
@@ -7884,6 +8808,7 @@ end
 
 local function toggleQuestModal()
 	local nextVisible = not questModal.Visible
+	playUiFeedback(if nextVisible then 1.48 else 1.2, 0.16)
 	questModal.Visible = nextVisible
 	if nextVisible then
 		codeBox:ReleaseFocus()
@@ -8041,6 +8966,9 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	if perks.HasBoots == true then
 		rowBoots.Text = "[ĐÃ TRANG BỊ] Giày Đinh Leo Đèo (Đứng Dậy 1.25s)"
 	end
+	if perks.HasLuckyCharm == true then
+		rowLuckyCharm.Text = "[ĐÃ TRANG BỊ] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)"
+	end
 	if perks.HasJetpack == true then
 		rowJetpack.Text = "[ĐÃ MỞ KHÓA] Balô Phản Lực Cứu Nguy [Q]"
 	end
@@ -8071,6 +8999,24 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 				btn.Text = "[VIP] " .. skinSpec.DisplayName .. " (Mở qua Gói VIP)"
 			else
 				btn.Text = string.format("[XU: %d] %s", skinSpec.CostCoins, skinSpec.DisplayName)
+			end
+		end
+	end
+
+	-- Đồng bộ trạng thái Kho Vệt Chạy 3D Cá Nhân (Carrier Trails)
+	local unlockedTrailMap = if typeof(perks.UnlockedTrails) == "table" then perks.UnlockedTrails else {}
+	local equippedTrail = if typeof(perks.EquippedTrail) == "string" then perks.EquippedTrail else "None"
+	for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
+		local tBtn = trailButtons[trailId]
+		local tSpec = GameConfig.CARRIER_TRAILS[trailId]
+		if tBtn and tSpec then
+			local isOwned = (trailId == "None") or (unlockedTrailMap[trailId] == true)
+			if equippedTrail == trailId and isOwned then
+				tBtn.Text = "[ĐANG DÙNG] " .. tSpec.DisplayName
+			elseif isOwned then
+				tBtn.Text = "[TRANG BỊ] " .. tSpec.DisplayName
+			else
+				tBtn.Text = string.format("[XU: %d] %s", tSpec.CostCoins, tSpec.DisplayName)
 			end
 		end
 	end
@@ -8218,13 +9164,25 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		isStormAmbient = isStorm
 		refreshAmbientWind()
 	end
-	local modePrefix = if isStorm then "[BÃO TỐ x1.5] " else ""
+	local modId = if typeof(snap.ModifierId) == "string" then snap.ModifierId else "Normal"
+	local modTag = if typeof(snap.ModifierTag) == "string" then snap.ModifierTag else ""
+	local modSpec = GameConfig.RUN_MODIFIERS[modId]
+	local modePrefix = ""
+	if isStorm then
+		modePrefix ..= "[BÃO TỐ x1.5] "
+	end
+	if modTag ~= "" then
+		modePrefix ..= "[" .. modTag .. "] "
+	end
 	local runSec = tonumber(snap.RunSeconds) or 0
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
 		then "  |  " .. formatRunClock(runSec, false)
 		else ""
 	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(snap.Meters), snap.TargetMeters, snap.StageTitle, timerSuffix)
-	topStroke.Color = if isStorm then Color3.fromRGB(225, 95, 255) else Color3.fromRGB(245, 185, 65)
+	topStroke.Color = if isStorm
+		then Color3.fromRGB(225, 95, 255)
+		elseif modSpec and modId ~= "Normal" then modSpec.Color
+		else Color3.fromRGB(245, 185, 65)
 
 	-- Cập nhật thanh Mini-Map 5 chặng & 5 chốt Checkpoint
 	local targetM = math.max(1, tonumber(snap.TargetMeters) or 500)
@@ -8426,6 +9384,8 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	local totalReward = tonumber(payload.TotalReward) or 0
 	local hasVIP = payload.HasVIP == true
 	local isStorm = payload.IsStormMode == true
+	local modTagSummary = if typeof(payload.ModifierTag) == "string" then payload.ModifierTag else ""
+	local modMultSummary = tonumber(payload.ModifierMultiplier) or 1.0
 	local isPerfect = payload.IsPerfectDelivery == true
 	local runSeconds = tonumber(payload.RunSeconds) or 0
 	local bestRunSeconds = tonumber(payload.BestRunSeconds) or 0
@@ -8457,7 +9417,17 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 		elseif bestRunSeconds > 0 then string.format("Giờ: %s (PB: %s)", formatRunClock(runSeconds, true), formatRunClock(bestRunSeconds, true))
 		else string.format("Thời gian: %s", formatRunClock(runSeconds, true))
 
-	summaryCargoLbl.Text = (if isStorm then "[ĐÈO BÃO TỐ x1.5] " else "Kiện hàng đã giao: ") .. cargoName
+	local summaryPrefix = ""
+	if isStorm then
+		summaryPrefix ..= "[BÃO TỐ x1.5] "
+	end
+	if modMultSummary > 1.0 and modTagSummary ~= "" then
+		summaryPrefix ..= "[" .. modTagSummary .. "] "
+	end
+	if summaryPrefix == "" then
+		summaryPrefix = "Kiện hàng đã giao: "
+	end
+	summaryCargoLbl.Text = summaryPrefix .. cargoName
 	summaryCoopLbl.Text = string.format("Móc dây: %d/4 | Co-op x%.2f\n%s", carriers, coopMult, timeLine)
 	summaryCoopLbl.TextColor3 = if isNewBestRun then Color3.fromRGB(255, 232, 105) else Color3.fromRGB(125, 230, 255)
 	summaryRewardLbl.Text = string.format("%s\n+%d Xu Giao Hàng", rewardTag, totalReward)
@@ -8467,6 +9437,7 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	questModal.Visible = false
 	dismissOnboardingGuide()
 	summaryCard.Visible = true
+	playUiFeedback(1.18, 0.28)
 
 	local startClock = os.clock()
 	task.spawn(function()

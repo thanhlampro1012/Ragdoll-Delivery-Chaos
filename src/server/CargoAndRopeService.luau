@@ -67,7 +67,12 @@ local runElapsedSeconds = 0
 local runTimerStarted = false
 local usedAirLiftThisRun = false
 local crateStuckTimer = 0
+local runBrakeScale = 1.0
 local onPlayerProgressChanged: ((Player) -> ())? = nil
+
+function CargoAndRopeService.SetRunBrakeScale(scale: number)
+	runBrakeScale = math.clamp(scale, 0.1, 1.5)
+end
 
 function CargoAndRopeService.SetOnPlayerProgressChanged(cb: (Player) -> ())
 	onPlayerProgressChanged = cb
@@ -234,10 +239,7 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	if onPlayerProgressChanged then
 		onPlayerProgressChanged(rescuer)
 	end
-	local rescuerProf = DataManager.GetProfile(rescuer)
-	local shownCoins = if rescuerProf and rescuerProf.HasGoldenVIP
-		then math.floor(baseReward * 1.5)
-		else baseReward
+	local shownCoins = math.floor(baseReward * DataManager.ComputeCoinMultiplier(rescuer))
 
 	local streakTag = if runRescueCount >= 2 then string.format("Chuỗi x%d: ", runRescueCount) else ""
 	RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
@@ -1256,10 +1258,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			local liftAssist = mass * Workspace.Gravity * 0.26
 			pullForce.Force = Vector3.new(rawHorizForce.X, liftAssist, rawHorizForce.Z)
 		else
-			-- Phanh ma sát êm khi cả đội dừng chân trước Búa Đập / Thanh Quét / Đá Lăn (chỉ tắt trên Sàn Băng Trơn Chặng 3!)
+			-- Phanh ma sát êm khi cả đội dừng chân trước Búa Đập / Thanh Quét / Đá Lăn (tắt trên Sàn Băng & giảm theo Biến Thể Băng Giá!)
 			local currentHorizVel = Vector3.new(velNow.X, 0, velNow.Z)
 			if currentHorizVel.Magnitude > 0.5 and not onSlipperyIce then
-				local brake = -currentHorizVel * (crate.AssemblyMass * 1.8)
+				local brake = -currentHorizVel * (crate.AssemblyMass * 1.8 * runBrakeScale)
 				pullForce.Force = Vector3.new(brake.X, 0, brake.Z)
 			else
 				pullForce.Force = Vector3.zero

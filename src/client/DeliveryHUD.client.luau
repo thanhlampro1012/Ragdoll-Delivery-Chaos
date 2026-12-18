@@ -32,7 +32,7 @@ local function refreshResponsiveScale()
 	end
 	local vp = cam.ViewportSize
 	local minRatio = math.min(vp.X / 920, vp.Y / 520)
-	uiScale.Scale = math.clamp(minRatio, 0.68, 1.05)
+	uiScale.Scale = math.clamp(minRatio, 0.72, 1.05)
 end
 
 local cameraConn: RBXScriptConnection? = nil
@@ -132,11 +132,12 @@ type MutedSoundEntry = {
 	Volume: number,
 	Conn: RBXScriptConnection,
 }
+local audioMode = 0 -- 0 = LOA (Nhạc + Gió + SFX), 1 = SFX (Chỉ hiệu ứng), 2 = TẮT (Im lặng)
 local isSfxMuted = false
 local isStormAmbient = false
 local mutedSounds: { [Sound]: MutedSoundEntry } = {}
 
--- Âm thanh gió núi nền dịu nhẹ (2D trong SoundService, tự tăng lực trong Đèo Bão Tố và tắt hoàn toàn theo nút LOA / TẮT!)
+-- Âm thanh gió núi nền dịu nhẹ, nhạc nền BGM phiêu lưu & hiệu ứng chạm UI tái sử dụng (2D trong SoundService -> 0 Instance.new mỗi khung!)
 local existingAmbientWind = SoundService:FindFirstChild("AmbientMountainWind")
 if existingAmbientWind then
 	existingAmbientWind:Destroy()
@@ -146,19 +147,56 @@ ambientWindSound.Name = "AmbientMountainWind"
 ambientWindSound.SoundId = GameConfig.SOUNDS.WindGust
 ambientWindSound.Looped = true
 ambientWindSound.PlaybackSpeed = 0.55
-ambientWindSound.Volume = 0.055
+ambientWindSound.Volume = 0.05
 ambientWindSound.Parent = SoundService
 ambientWindSound:Play()
 
-local function refreshAmbientWind()
+local existingBgm = SoundService:FindFirstChild("DeliveryBackgroundMusic")
+if existingBgm then
+	existingBgm:Destroy()
+end
+local bgmSound = Instance.new("Sound")
+bgmSound.Name = "DeliveryBackgroundMusic"
+bgmSound.SoundId = GameConfig.SOUNDS.BackgroundMusic
+bgmSound.Looped = true
+bgmSound.PlaybackSpeed = 1.0
+bgmSound.Volume = 0.20
+bgmSound.Parent = SoundService
+bgmSound:Play()
+
+local existingUiSfx = SoundService:FindFirstChild("DeliveryUIFeedback")
+if existingUiSfx then
+	existingUiSfx:Destroy()
+end
+local uiFeedbackSound = Instance.new("Sound")
+uiFeedbackSound.Name = "DeliveryUIFeedback"
+uiFeedbackSound.SoundId = GameConfig.SOUNDS.CheckpointChime
+uiFeedbackSound.Volume = 0.22
+uiFeedbackSound.Parent = SoundService
+
+local function playUiFeedback(pitch: number?, volume: number?)
 	if isSfxMuted then
+		return
+	end
+	uiFeedbackSound.PlaybackSpeed = pitch or 1.45
+	uiFeedbackSound.Volume = volume or 0.20
+	uiFeedbackSound:Play()
+end
+
+local function refreshAmbientWind()
+	if audioMode ~= 0 then
 		ambientWindSound.Volume = 0
+		bgmSound.Volume = 0
 	elseif isStormAmbient then
-		ambientWindSound.Volume = 0.125
+		ambientWindSound.Volume = 0.115
 		ambientWindSound.PlaybackSpeed = 0.82
+		bgmSound.Volume = 0.22
+		bgmSound.PlaybackSpeed = 1.08
 	else
-		ambientWindSound.Volume = 0.055
+		ambientWindSound.Volume = 0.05
 		ambientWindSound.PlaybackSpeed = 0.55
+		bgmSound.Volume = 0.20
+		bgmSound.PlaybackSpeed = 1.0
 	end
 end
 
@@ -185,17 +223,9 @@ Workspace.DescendantAdded:Connect(function(inst: Instance)
 end)
 
 btnMuteSfx.Activated:Connect(function()
-	isSfxMuted = not isSfxMuted
-	if isSfxMuted then
-		btnMuteSfx.Text = "TẮT"
-		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(132, 46, 52)
-		btnMuteSfx.TextColor3 = Color3.fromRGB(255, 215, 215)
-		for _, desc in ipairs(Workspace:GetDescendants()) do
-			if desc:IsA("Sound") then
-				muteSingleSound(desc)
-			end
-		end
-	else
+	audioMode = (audioMode + 1) % 3
+	isSfxMuted = (audioMode == 2)
+	if audioMode == 0 then
 		btnMuteSfx.Text = "LOA"
 		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(38, 92, 68)
 		btnMuteSfx.TextColor3 = Color3.fromRGB(220, 255, 232)
@@ -206,6 +236,21 @@ btnMuteSfx.Activated:Connect(function()
 			end
 		end
 		table.clear(mutedSounds)
+		playUiFeedback(1.5, 0.18)
+	elseif audioMode == 1 then
+		btnMuteSfx.Text = "SFX"
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(48, 86, 138)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(215, 238, 255)
+		playUiFeedback(1.3, 0.16)
+	else
+		btnMuteSfx.Text = "TẮT"
+		btnMuteSfx.BackgroundColor3 = Color3.fromRGB(132, 46, 52)
+		btnMuteSfx.TextColor3 = Color3.fromRGB(255, 215, 215)
+		for _, desc in ipairs(Workspace:GetDescendants()) do
+			if desc:IsA("Sound") then
+				muteSingleSound(desc)
+			end
+		end
 	end
 	refreshAmbientWind()
 end)
@@ -616,15 +661,23 @@ end
 addSectionHeader("NÂNG CẤP SHIPPER BẰNG XU GIAO HÀNG")
 
 local rowGloves = addRow("[XU: 150] Găng Tay Nam Châm (+25% Lực Kéo Vĩnh Viễn)", Color3.fromRGB(45, 115, 130), function()
+	playUiFeedback(1.6, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("MagnetGloves")
 end)
 
 local rowBoots = addRow("[XU: 220] Giày Đinh Leo Đèo (+Tốc Chạy & Đứng Dậy 1.25s)", Color3.fromRGB(65, 120, 75), function()
+	playUiFeedback(1.6, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("SpikedBoots")
 end)
 
 addRow("[XU: 110] Bọc Bong Bóng Chống Sốc (+50% Độ Bền Thùng)", Color3.fromRGB(95, 95, 145), function()
+	playUiFeedback(1.55, 0.18)
 	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("BubbleWrapPatch")
+end)
+
+local rowLuckyCharm = addRow("[XU: 600] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)", Color3.fromRGB(165, 118, 32), function()
+	playUiFeedback(1.65, 0.20)
+	RemotesInit.GetEvent("BuyUpgradeRequest"):FireServer("LuckyCharm")
 end)
 
 addSectionHeader("BỘ SƯU TẬP HIỆU ỨNG DÂY THỪNG CÁ NHÂN")
@@ -647,7 +700,34 @@ for _, skinId in ipairs(GameConfig.ROPE_SKIN_ORDER) do
 			else string.format("[XU: %d] %s", skinSpec.CostCoins, skinSpec.DisplayName)
 		local targetSkinId = skinId
 		ropeSkinButtons[skinId] = addRow(initLabel, ropeSkinBgColors[skinId] or Color3.fromRGB(65, 85, 110), function()
+			playUiFeedback(1.6, 0.18)
 			RemotesInit.GetEvent("RopeSkinRequest"):FireServer(targetSkinId)
+		end)
+	end
+end
+
+addSectionHeader("VỆT CHẠY 3D CÁ NHÂN (CÀY XU DÀI HẠN)")
+
+local trailButtons: { [string]: TextButton } = {}
+local trailBgColors: { [string]: Color3 } = {
+	None = Color3.fromRGB(66, 76, 94),
+	CloudMist = Color3.fromRGB(64, 118, 156),
+	CyberBolt = Color3.fromRGB(32, 114, 175),
+	SolarFlame = Color3.fromRGB(178, 84, 28),
+	GalaxyStar = Color3.fromRGB(118, 56, 172),
+	RainbowSummit = Color3.fromRGB(165, 58, 126),
+}
+
+for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
+	local tSpec = GameConfig.CARRIER_TRAILS[trailId]
+	if tSpec then
+		local initLabel = if trailId == "None"
+			then "[ĐANG DÙNG] " .. tSpec.DisplayName
+			else string.format("[XU: %d] %s", tSpec.CostCoins, tSpec.DisplayName)
+		local targetTrailId = trailId
+		trailButtons[trailId] = addRow(initLabel, trailBgColors[trailId] or Color3.fromRGB(72, 86, 118), function()
+			playUiFeedback(1.68, 0.20)
+			RemotesInit.GetEvent("RopeSkinRequest"):FireServer("Trail:" .. targetTrailId)
 		end)
 	end
 end
@@ -1297,6 +1377,7 @@ btnTroll.Activated:Connect(function()
 end)
 local function toggleShopModal()
 	local nextVisible = not shopModal.Visible
+	playUiFeedback(if nextVisible then 1.48 else 1.2, 0.16)
 	if not nextVisible then
 		codeBox:ReleaseFocus()
 	end
@@ -1310,6 +1391,7 @@ end
 
 local function toggleQuestModal()
 	local nextVisible = not questModal.Visible
+	playUiFeedback(if nextVisible then 1.48 else 1.2, 0.16)
 	questModal.Visible = nextVisible
 	if nextVisible then
 		codeBox:ReleaseFocus()
@@ -1467,6 +1549,9 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	if perks.HasBoots == true then
 		rowBoots.Text = "[ĐÃ TRANG BỊ] Giày Đinh Leo Đèo (Đứng Dậy 1.25s)"
 	end
+	if perks.HasLuckyCharm == true then
+		rowLuckyCharm.Text = "[ĐÃ TRANG BỊ] Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)"
+	end
 	if perks.HasJetpack == true then
 		rowJetpack.Text = "[ĐÃ MỞ KHÓA] Balô Phản Lực Cứu Nguy [Q]"
 	end
@@ -1497,6 +1582,24 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 				btn.Text = "[VIP] " .. skinSpec.DisplayName .. " (Mở qua Gói VIP)"
 			else
 				btn.Text = string.format("[XU: %d] %s", skinSpec.CostCoins, skinSpec.DisplayName)
+			end
+		end
+	end
+
+	-- Đồng bộ trạng thái Kho Vệt Chạy 3D Cá Nhân (Carrier Trails)
+	local unlockedTrailMap = if typeof(perks.UnlockedTrails) == "table" then perks.UnlockedTrails else {}
+	local equippedTrail = if typeof(perks.EquippedTrail) == "string" then perks.EquippedTrail else "None"
+	for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
+		local tBtn = trailButtons[trailId]
+		local tSpec = GameConfig.CARRIER_TRAILS[trailId]
+		if tBtn and tSpec then
+			local isOwned = (trailId == "None") or (unlockedTrailMap[trailId] == true)
+			if equippedTrail == trailId and isOwned then
+				tBtn.Text = "[ĐANG DÙNG] " .. tSpec.DisplayName
+			elseif isOwned then
+				tBtn.Text = "[TRANG BỊ] " .. tSpec.DisplayName
+			else
+				tBtn.Text = string.format("[XU: %d] %s", tSpec.CostCoins, tSpec.DisplayName)
 			end
 		end
 	end
@@ -1644,13 +1747,25 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		isStormAmbient = isStorm
 		refreshAmbientWind()
 	end
-	local modePrefix = if isStorm then "[BÃO TỐ x1.5] " else ""
+	local modId = if typeof(snap.ModifierId) == "string" then snap.ModifierId else "Normal"
+	local modTag = if typeof(snap.ModifierTag) == "string" then snap.ModifierTag else ""
+	local modSpec = GameConfig.RUN_MODIFIERS[modId]
+	local modePrefix = ""
+	if isStorm then
+		modePrefix ..= "[BÃO TỐ x1.5] "
+	end
+	if modTag ~= "" then
+		modePrefix ..= "[" .. modTag .. "] "
+	end
 	local runSec = tonumber(snap.RunSeconds) or 0
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
 		then "  |  " .. formatRunClock(runSec, false)
 		else ""
 	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(snap.Meters), snap.TargetMeters, snap.StageTitle, timerSuffix)
-	topStroke.Color = if isStorm then Color3.fromRGB(225, 95, 255) else Color3.fromRGB(245, 185, 65)
+	topStroke.Color = if isStorm
+		then Color3.fromRGB(225, 95, 255)
+		elseif modSpec and modId ~= "Normal" then modSpec.Color
+		else Color3.fromRGB(245, 185, 65)
 
 	-- Cập nhật thanh Mini-Map 5 chặng & 5 chốt Checkpoint
 	local targetM = math.max(1, tonumber(snap.TargetMeters) or 500)
@@ -1852,6 +1967,8 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	local totalReward = tonumber(payload.TotalReward) or 0
 	local hasVIP = payload.HasVIP == true
 	local isStorm = payload.IsStormMode == true
+	local modTagSummary = if typeof(payload.ModifierTag) == "string" then payload.ModifierTag else ""
+	local modMultSummary = tonumber(payload.ModifierMultiplier) or 1.0
 	local isPerfect = payload.IsPerfectDelivery == true
 	local runSeconds = tonumber(payload.RunSeconds) or 0
 	local bestRunSeconds = tonumber(payload.BestRunSeconds) or 0
@@ -1883,7 +2000,17 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 		elseif bestRunSeconds > 0 then string.format("Giờ: %s (PB: %s)", formatRunClock(runSeconds, true), formatRunClock(bestRunSeconds, true))
 		else string.format("Thời gian: %s", formatRunClock(runSeconds, true))
 
-	summaryCargoLbl.Text = (if isStorm then "[ĐÈO BÃO TỐ x1.5] " else "Kiện hàng đã giao: ") .. cargoName
+	local summaryPrefix = ""
+	if isStorm then
+		summaryPrefix ..= "[BÃO TỐ x1.5] "
+	end
+	if modMultSummary > 1.0 and modTagSummary ~= "" then
+		summaryPrefix ..= "[" .. modTagSummary .. "] "
+	end
+	if summaryPrefix == "" then
+		summaryPrefix = "Kiện hàng đã giao: "
+	end
+	summaryCargoLbl.Text = summaryPrefix .. cargoName
 	summaryCoopLbl.Text = string.format("Móc dây: %d/4 | Co-op x%.2f\n%s", carriers, coopMult, timeLine)
 	summaryCoopLbl.TextColor3 = if isNewBestRun then Color3.fromRGB(255, 232, 105) else Color3.fromRGB(125, 230, 255)
 	summaryRewardLbl.Text = string.format("%s\n+%d Xu Giao Hàng", rewardTag, totalReward)
@@ -1893,6 +2020,7 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	questModal.Visible = false
 	dismissOnboardingGuide()
 	summaryCard.Visible = true
+	playUiFeedback(1.18, 0.28)
 
 	local startClock = os.clock()
 	task.spawn(function()

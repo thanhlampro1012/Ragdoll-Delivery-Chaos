@@ -24,6 +24,7 @@ RemotesInit.GetFolder()
 local courseFolder = CourseBuilder.BuildCourse()
 DataManager.Init()
 HazardDirector.Init(courseFolder)
+HazardDirector.SetRunModifier("Normal")
 MonetizationService.Init()
 CargoAndRopeService.SetOnPlayerProgressChanged(MonetizationService.SyncPerks)
 CargoAndRopeService.SpawnCrateAtCurrentCheckpoint(false)
@@ -54,7 +55,7 @@ if stormPrompt then
 		lastStormToggleClock = now
 		local nextEnabled = not HazardDirector.IsStormMode()
 		HazardDirector.SetStormMode(nextEnabled)
-		CourseBuilder.SetStormModeVisuals(courseFolder, nextEnabled)
+		CourseBuilder.ApplyAtmosphereForRun(courseFolder, nextEnabled, HazardDirector.GetActiveRunModifier().Id)
 		RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
 			if nextEnabled
 				then player.DisplayName .. " đã BẬT CHẾ ĐỘ ĐÈO BÃO TỐ! Gió & Đá mạnh hơn — Thưởng x1.5 Xu ở Đích 500M!"
@@ -276,10 +277,12 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local coopMult = 1.0 + math.max(0, activeCarriers - 1) * 0.25
 		local isStorm = HazardDirector.IsStormMode()
 		local stormMult = if isStorm then GameConfig.STORM_MODE.RewardMultiplier else 1.0
+		local activeMod = HazardDirector.GetActiveRunModifier()
+		local modMult = activeMod.RewardMultiplier
 		local integrityPct = tonumber(snap.IntegrityPct) or 0
 		local isPerfect = integrityPct >= GameConfig.CRATE.PerfectDeliveryMinPct
 		local perfectMult = if isPerfect then GameConfig.CRATE.PerfectDeliveryMultiplier else 1.0
-		local totalReward = math.floor((tonumber(snap.BaseReward) or 150) * coopMult * stormMult * perfectMult)
+		local totalReward = math.floor((tonumber(snap.BaseReward) or 150) * coopMult * stormMult * modMult * perfectMult)
 		local contributorNames = CargoAndRopeService.GetContributorNames()
 		local runSeconds = tonumber(snap.RunSeconds) or 0
 		local usedAirLift = snap.UsedAirLift == true
@@ -288,7 +291,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local prof = DataManager.GetProfile(plr)
 			local isVIP = prof ~= nil and prof.HasGoldenVIP
-			local actualCoins = math.floor(totalReward * (if isVIP then 1.5 else 1.0))
+			local actualCoins = math.floor(totalReward * DataManager.ComputeCoinMultiplier(plr))
 
 			DataManager.RecordDeliveryWin(plr, totalReward)
 			local isNewBestRun = false
@@ -342,6 +345,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 				BaseTeamReward = totalReward,
 				HasVIP = isVIP,
 				IsStormMode = isStorm,
+				ModifierName = activeMod.DisplayName,
+				ModifierTag = activeMod.ShortTag,
+				ModifierMultiplier = modMult,
 				IsPerfectDelivery = isPerfect,
 				IntegrityPct = integrityPct,
 				RunSeconds = runSeconds,
@@ -358,6 +364,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local bonusTags = ""
 		if isStorm then
 			bonusTags ..= " + Bão Tố x1.5"
+		end
+		if modMult > 1.0 and activeMod.ShortTag ~= "" then
+			bonusTags ..= " + " .. activeMod.ShortTag
 		end
 		if isPerfect then
 			bonusTags ..= " + Hoàn Hảo +20%"
@@ -376,23 +385,40 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 		task.delay(GameConfig.INTERMISSION_SECONDS, function()
 			HazardDirector.ResetDynamicHazards()
+			local nextMod = HazardDirector.RollNextRunModifier()
 			CargoAndRopeService.ResetFullRun()
 			CourseBuilder.SyncUnlockedCheckpoints(courseFolder, 0, nil)
+			CourseBuilder.ApplyAtmosphereForRun(courseFolder, HazardDirector.IsStormMode(), nextMod.Id)
 			CourseBuilder.UpdateCargoSelectorSign(courseFolder, CargoAndRopeService.GetActiveCargoSpec())
 			lastKnownCpMeters = 0
 			resettingNextContract = false
 			summaryEvent:FireAllClients({ Action = "Hide" })
-			RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
-				"KIỆN HÀNG MỚI ĐÃ XUẤT KHO TẠI TRẠM 0M! Cùng móc dây [R] và khiêng lên đèo!",
-				Color3.fromRGB(115, 230, 255)
-			)
+			if nextMod.Id ~= "Normal" then
+				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+					string.format(
+						"CHUYẾN MỚI TẠI TRẠM 0M — BIẾN THỂ [%s]: %s",
+						nextMod.DisplayName,
+						nextMod.Description
+					),
+					nextMod.Color
+				)
+			else
+				RemotesInit.GetEvent("GameBannerAlert"):FireAllClients(
+					"KIỆN HÀNG MỚI ĐÃ XUẤT KHO TẠI TRẠM 0M! Cùng móc dây [R] và khiêng lên đèo!",
+					Color3.fromRGB(115, 230, 255)
+				)
+			end
 		end)
 	end
 
 	hudAcc += dt
 	if hudAcc >= 0.2 and snap.TargetMeters then
 		hudAcc = 0
+		local activeMod = HazardDirector.GetActiveRunModifier()
 		snap.IsStormMode = HazardDirector.IsStormMode()
+		snap.ModifierId = activeMod.Id
+		snap.ModifierTag = activeMod.ShortTag
+		snap.ModifierName = activeMod.DisplayName
 		RemotesInit.GetEvent("DeliveryStateUpdate"):FireAllClients(snap)
 	end
 end)

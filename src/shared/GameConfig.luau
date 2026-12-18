@@ -4,7 +4,7 @@
 
 local GameConfig = {}
 
-GameConfig.UPDATE_TITLE = "Update 1.2 - Đèo Bão Tố, Đổi Kiện Hàng & Huy Hiệu"
+GameConfig.UPDATE_TITLE = "Update 1.3 - Biến Thể Đèo, Vệt Chạy 3D & Kho Hàng 0M"
 
 -- 1. Thông số đường đèo vận chuyển 500M (3 studs = 1.0 Mét hiển thị; Tổng chiều dài = 1,500 studs theo trục -Z)
 GameConfig.STUDS_PER_METER = 3.0
@@ -45,6 +45,91 @@ GameConfig.STORM_MODE = {
 	BoulderIntervalMultiplier = 0.72,
 	BoulderSpeedMultiplier = 1.20,
 }
+
+-- 2C. 5 Biến Thể Chuyến Hàng Ngẫu Nhiên (Dynamic Run Modifiers — Tạo bất ngờ & giá trị chơi lại vô hạn mỗi chuyến 500M!)
+export type RunModifierSpec = {
+	Id: string,
+	DisplayName: string,
+	ShortTag: string,
+	Description: string,
+	RewardMultiplier: number,
+	Weight: number,
+	Gravity: number,
+	WindForceMultiplier: number,
+	SlipperyBrakeScale: number,
+	EnableMeteors: boolean,
+	Color: Color3,
+}
+
+GameConfig.RUN_MODIFIER_ORDER = { "Normal", "LowGravity", "GoldenRush", "SlipperyChaos", "MeteorShower" } :: { string }
+
+GameConfig.RUN_MODIFIERS = {
+	Normal = {
+		Id = "Normal",
+		DisplayName = "Nắng Chiều Đẹp Trời",
+		ShortTag = "",
+		Description = "Thời tiết tiêu chuẩn, lý tưởng để phá kỷ lục Speedrun!",
+		RewardMultiplier = 1.0,
+		Weight = 35,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.0,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(245, 185, 65),
+	},
+	LowGravity = {
+		Id = "LowGravity",
+		DisplayName = "Trọng Lực Mặt Trăng",
+		ShortTag = "MẶT TRĂNG x1.25",
+		Description = "Trọng lực giảm mạnh! Nhảy siêu cao & thùng nảy bồng bềnh (+25% Xu)!",
+		RewardMultiplier = 1.25,
+		Weight = 20,
+		Gravity = 128.0,
+		WindForceMultiplier = 0.88,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(130, 195, 255),
+	},
+	GoldenRush = {
+		Id = "GoldenRush",
+		DisplayName = "Giờ Vàng Săn Xu",
+		ShortTag = "GIỜ VÀNG x1.5",
+		Description = "Đợt giao hàng siêu giá trị! Cộng thẳng x1.5 Xu Giao Hàng ở Đích 500M!",
+		RewardMultiplier = 1.50,
+		Weight = 15,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.05,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(255, 222, 62),
+	},
+	SlipperyChaos = {
+		Id = "SlipperyChaos",
+		DisplayName = "Băng Giá Tràn Đèo",
+		ShortTag = "BĂNG GIÁ x1.35",
+		Description = "Thùng hàng trượt mượt khắp 5 chặng & gió mạnh hơn (+35% Xu)!",
+		RewardMultiplier = 1.35,
+		Weight = 15,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.15,
+		SlipperyBrakeScale = 0.25,
+		EnableMeteors = false,
+		Color = Color3.fromRGB(115, 238, 255),
+	},
+	MeteorShower = {
+		Id = "MeteorShower",
+		DisplayName = "Mưa Thiên Thạch",
+		ShortTag = "THIÊN THẠCH x1.4",
+		Description = "Né vòng tròn đỏ cảnh báo thiên thạch rơi dọc đường đèo (+40% Xu)!",
+		RewardMultiplier = 1.40,
+		Weight = 15,
+		Gravity = 196.2,
+		WindForceMultiplier = 1.0,
+		SlipperyBrakeScale = 1.0,
+		EnableMeteors = true,
+		Color = Color3.fromRGB(255, 118, 72),
+	},
+} :: { [string]: RunModifierSpec }
 
 -- 3. Cơ chế Té Ngã Vật Lý Hài Hước (Ragdoll Tumble) & Đẩy Bạn Bè [G]
 GameConfig.RAGDOLL = {
@@ -235,6 +320,13 @@ GameConfig.UPGRADES = {
 		IsConsumable = true,
 		Description = "Dán bọc khí hồi ngay +50% Độ Nguyên Vẹn cho kiện hàng đang khiêng.",
 	},
+	LuckyCharm = {
+		Id = "LuckyCharm",
+		DisplayName = "Bùa May Mắn Shipper (+15% Xu Vĩnh Viễn)",
+		CostCoins = 600,
+		IsConsumable = false,
+		Description = "Cộng vĩnh viễn +15% Xu Giao Hàng ở mọi Trạm Checkpoint, cứu đồng đội và Đích 500M (cộng dồn VIP!).",
+	},
 } :: { [string]: UpgradeSpec }
 
 -- 6B. Bộ Sưu Tập Hiệu Ứng Dây Thừng Cá Nhân (Meta-Progression F2P bằng Xu Giao Hàng + Dây Vàng VIP)
@@ -297,6 +389,76 @@ GameConfig.ROPE_SKINS = {
 		LightEmission = 0.7,
 	},
 } :: { [string]: RopeSkinSpec }
+
+-- 6B2. Kho Vệt Chạy 3D Cá Nhân (Carrier Trails — Mục tiêu cày Xu dài hạn D7–D28, 100% GPU native 60 FPS!)
+export type CarrierTrailSpec = {
+	Id: string,
+	DisplayName: string,
+	CostCoins: number,
+	ColorStart: Color3,
+	ColorMid: Color3?,
+	ColorEnd: Color3,
+	IsRainbow: boolean?,
+}
+
+GameConfig.CARRIER_TRAIL_ORDER = {
+	"None",
+	"CloudMist",
+	"CyberBolt",
+	"SolarFlame",
+	"GalaxyStar",
+	"RainbowSummit",
+} :: { string }
+
+GameConfig.CARRIER_TRAILS = {
+	None = {
+		Id = "None",
+		DisplayName = "Tắt Vệt Chạy",
+		CostCoins = 0,
+		ColorStart = Color3.fromRGB(165, 175, 195),
+		ColorEnd = Color3.fromRGB(140, 150, 170),
+	},
+	CloudMist = {
+		Id = "CloudMist",
+		DisplayName = "Vệt Mây Trắng Đỉnh Đèo",
+		CostCoins = 250,
+		ColorStart = Color3.fromRGB(245, 250, 255),
+		ColorEnd = Color3.fromRGB(155, 222, 255),
+	},
+	CyberBolt = {
+		Id = "CyberBolt",
+		DisplayName = "Vệt Tia Chớp Điện Từ",
+		CostCoins = 450,
+		ColorStart = Color3.fromRGB(45, 245, 255),
+		ColorMid = Color3.fromRGB(70, 155, 255),
+		ColorEnd = Color3.fromRGB(150, 95, 255),
+	},
+	SolarFlame = {
+		Id = "SolarFlame",
+		DisplayName = "Vệt Lửa Hoàng Hôn",
+		CostCoins = 750,
+		ColorStart = Color3.fromRGB(255, 238, 90),
+		ColorMid = Color3.fromRGB(255, 145, 42),
+		ColorEnd = Color3.fromRGB(245, 58, 52),
+	},
+	GalaxyStar = {
+		Id = "GalaxyStar",
+		DisplayName = "Vệt Ngân Hà Tím",
+		CostCoins = 1200,
+		ColorStart = Color3.fromRGB(245, 125, 255),
+		ColorMid = Color3.fromRGB(145, 85, 255),
+		ColorEnd = Color3.fromRGB(75, 210, 255),
+	},
+	RainbowSummit = {
+		Id = "RainbowSummit",
+		DisplayName = "Vệt Cầu Vồng Huyền Thoại",
+		CostCoins = 2000,
+		ColorStart = Color3.fromRGB(255, 85, 95),
+		ColorMid = Color3.fromRGB(95, 245, 155),
+		ColorEnd = Color3.fromRGB(130, 135, 255),
+		IsRainbow = true,
+	},
+} :: { [string]: CarrierTrailSpec }
 
 -- 6C. Hệ Thống Giftcode Cộng Đồng (Kiểm tra Server & lưu RedeemedCodes trong DataStore)
 export type GiftcodeSpec = {
@@ -462,13 +624,14 @@ GameConfig.CARRIER_RANKS = {
 	{ MinDeliveries = 0, Title = "Thực Tập Sinh Khuân Vác" },
 }
 
--- 8. Bảng Âm Thanh 3D
+-- 8. Bảng Âm Thanh 3D & Nhạc Nền BGM (Official Roblox APM Library)
 GameConfig.SOUNDS = {
 	RopeSnap = "rbxassetid://9119713951",
 	RagdollBonk = "rbxassetid://9114487369",
 	CrateExplosion = "rbxassetid://9114221580",
 	CheckpointChime = "rbxassetid://9114488653",
 	WindGust = "rbxassetid://9114223996",
+	BackgroundMusic = "rbxassetid://1837879082", -- "Paradise Falls" (Roblox APM Library — vui tươi, phiêu lưu; có thể đổi 1 dòng tại đây)
 }
 
 return GameConfig

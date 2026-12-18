@@ -757,6 +757,227 @@ local function buildMountainScenery(sceneryFolder: Folder)
 			Parent = sceneryFolder,
 		})
 	end
+
+	-- Trang trí Low-Poly 3D toàn tuyến (CanCollide=false, CastShadow=false -> tạo ấn tượng 5 giây đầu mà vẫn giữ 60 FPS Mobile!)
+	local function addDecorPart(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, trans: number?): Part
+		return makePart({
+			Name = name,
+			Size = size,
+			CFrame = cf,
+			Color = color,
+			Material = material,
+			Transparency = trans or 0,
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = sceneryFolder,
+		})
+	end
+
+	local function addPineTree(tag: string, basePos: Vector3, scale: number, snowy: boolean)
+		local trunkH = 4.2 * scale
+		addDecorPart(
+			tag .. "_Trunk",
+			Vector3.new(1.2 * scale, trunkH, 1.2 * scale),
+			CFrame.new(basePos + Vector3.new(0, trunkH * 0.5, 0)),
+			Color3.fromRGB(108, 74, 48),
+			Enum.Material.Wood
+		)
+		local leafCol = if snowy then Color3.fromRGB(64, 118, 108) else Color3.fromRGB(48, 118, 66)
+		local topCol = if snowy then Color3.fromRGB(236, 246, 255) else Color3.fromRGB(66, 148, 82)
+		for tier = 1, 3 do
+			local w = (5.4 - (tier - 1) * 1.45) * scale
+			local h = (2.8 - (tier - 1) * 0.25) * scale
+			local yOff = trunkH + (tier - 1) * (2.1 * scale)
+			addDecorPart(
+				tag .. "_Leaf_" .. tostring(tier),
+				Vector3.new(w, h, w),
+				CFrame.new(basePos + Vector3.new(0, yOff, 0)) * CFrame.Angles(0, math.rad(tier * 22), 0),
+				if tier == 3 then topCol else leafCol,
+				if tier == 3 and snowy then Enum.Material.Snow else Enum.Material.Grass
+			)
+		end
+	end
+
+	-- A. Cổng Kho Hàng SHIPPER EXPRESS tại phía sau Trạm 0M (Z = 31.5, không cản Spawn Z = 22 hay đường kéo)
+	for _, side in ipairs({ -1, 1 }) do
+		addDecorPart(
+			"DepotWarehousePillar_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(2.4, 15, 2.4),
+			CFrame.new(side * 14.5, 7.5, 31.5),
+			Color3.fromRGB(58, 66, 82),
+			Enum.Material.Metal
+		)
+		-- Cụm thùng gỗ xếp chồng trang trí ở 2 góc sau sân xuất phát
+		addDecorPart(
+			"DepotPropCrateA_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(3.2, 3.2, 3.2),
+			CFrame.new(side * 18.6, 1.63, 27.6) * CFrame.Angles(0, math.rad(side * 14), 0),
+			Color3.fromRGB(184, 128, 68),
+			Enum.Material.WoodPlanks
+		)
+		addDecorPart(
+			"DepotPropCrateB_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(2.4, 2.4, 2.4),
+			CFrame.new(side * 18.2, 4.43, 27.9) * CFrame.Angles(0, math.rad(-side * 18), 0),
+			Color3.fromRGB(205, 148, 76),
+			Enum.Material.WoodPlanks
+		)
+	end
+	local depotBeam = addDecorPart(
+		"DepotWarehouseBeam",
+		Vector3.new(32, 2.8, 3.2),
+		CFrame.new(0, 14.8, 31.5),
+		Color3.fromRGB(218, 62, 48),
+		Enum.Material.SmoothPlastic
+	)
+	attachSign(depotBeam, "SHIPPER EXPRESS — ĐÈO TỬ THẦN 500M!", Color3.fromRGB(165, 34, 26))
+	addWedge(
+		"DepotRoof_L",
+		Vector3.new(4.4, 3.6, 17),
+		CFrame.new(-8.5, 18.0, 31.5) * CFrame.Angles(0, math.rad(-90), 0),
+		Color3.fromRGB(235, 175, 48),
+		Enum.Material.SmoothPlastic
+	)
+	addWedge(
+		"DepotRoof_R",
+		Vector3.new(4.4, 3.6, 17),
+		CFrame.new(8.5, 18.0, 31.5) * CFrame.Angles(0, math.rad(90), 0),
+		Color3.fromRGB(235, 175, 48),
+		Enum.Material.SmoothPlastic
+	)
+	local depotLight = Instance.new("PointLight")
+	depotLight.Color = Color3.fromRGB(255, 222, 145)
+	depotLight.Brightness = 1.6
+	depotLight.Range = 32
+	depotLight.Shadows = false
+	depotLight.Parent = depotBeam
+
+	-- Mũi tên dẫn hướng phát sáng trên mặt sân Trạm 0M chỉ thẳng ra Cầu Treo (Y = +0.06 tránh Z-fighting)
+	for arrowIdx = 1, 3 do
+		local az = 12 - (arrowIdx - 1) * 9
+		addDecorPart(
+			"DepotGuideStripe_" .. tostring(arrowIdx),
+			Vector3.new(5.6 - arrowIdx * 0.6, 0.06, 2.2),
+			CFrame.new(0, 0.06, az),
+			Color3.fromRGB(255, 214, 72),
+			Enum.Material.Neon,
+			0.25
+		)
+	end
+
+	-- B. Rừng thông Low-Poly hai bên Trạm 0M & mỗi đảo Checkpoint 100M..500M
+	addPineTree("DepotPine_FL", Vector3.new(-20.2, 0.03, 18.5), 1.05, false)
+	addPineTree("DepotPine_FR", Vector3.new(20.2, 0.03, 18.5), 1.15, false)
+	addPineTree("DepotPine_BL", Vector3.new(-20.0, 0.03, 32.5), 1.25, false)
+	addPineTree("DepotPine_BR", Vector3.new(20.0, 0.03, 32.5), 1.2, false)
+	for cpIdx = 1, 5 do
+		local cpZ = -cpIdx * GameConfig.CHECKPOINT_INTERVAL_M * GameConfig.STUDS_PER_METER
+		local snowyTree = cpIdx >= 3
+		addPineTree("CpPine_" .. tostring(cpIdx) .. "_L", Vector3.new(-15.0, 0.03, cpZ + 13.8), 0.92, snowyTree)
+		addPineTree("CpPine_" .. tostring(cpIdx) .. "_R", Vector3.new(15.0, 0.03, cpZ + 13.8), 0.96, snowyTree)
+	end
+
+	-- C. Chặng 2: Chân trụ thép cho 4 cổng Búa Quả Lắc & đèn báo nguy hiểm Neon (đặt ngoài mép +-12.8)
+	for hIdx = 1, 4 do
+		local hz = -345 - (hIdx - 1) * 62
+		for _, side in ipairs({ -1, 1 }) do
+			addDecorPart(
+				string.format("HammerPillar_%d_%s", hIdx, if side < 0 then "L" else "R"),
+				Vector3.new(1.8, 18.5, 2.0),
+				CFrame.new(side * 12.9, 8.2, hz),
+				Color3.fromRGB(62, 68, 78),
+				Enum.Material.Metal
+			)
+			addDecorPart(
+				string.format("HammerBeacon_%d_%s", hIdx, if side < 0 then "L" else "R"),
+				Vector3.new(1.4, 1.4, 1.4),
+				CFrame.new(side * 12.9, 17.8, hz),
+				Color3.fromRGB(255, 78, 58),
+				Enum.Material.Neon
+			)
+		end
+	end
+
+	-- D. Chặng 3: Tinh thể băng phát sáng hai bên Sàn Băng (-632 -> -736)
+	for cIdx = 1, 4 do
+		local cz = -632 - (cIdx - 1) * 34
+		for _, side in ipairs({ -1, 1 }) do
+			addDecorPart(
+				string.format("IceCrystal_%d_%s", cIdx, if side < 0 then "L" else "R"),
+				Vector3.new(2.2, 6.2 + (cIdx % 2) * 1.8, 2.2),
+				CFrame.new(side * 13.4, 2.2, cz) * CFrame.Angles(math.rad(side * 14), math.rad(cIdx * 28), math.rad(-side * 18)),
+				Color3.fromRGB(130, 232, 255),
+				Enum.Material.Neon,
+				0.22
+			)
+		end
+	end
+
+	-- E. Chặng 4: Vạch cảnh báo công trường vàng-cam dọc mép sàn Thanh Quét Xoay (-920 -> -1180)
+	for _, side in ipairs({ -1, 1 }) do
+		addDecorPart(
+			"Stage4HazardTrim_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(0.85, 0.08, 266),
+			CFrame.new(side * 11.4, 0.04, -1050),
+			Color3.fromRGB(245, 182, 42),
+			Enum.Material.Neon,
+			0.18
+		)
+	end
+
+	-- F. Chặng 5: Hàng cờ hiệu đỉnh đèo & Bục Cúp Vàng Vinh Quang phía sau Đích 500M
+	for fIdx = 1, 6 do
+		local fz = -1235 - (fIdx - 1) * 46
+		for _, side in ipairs({ -1, 1 }) do
+			addDecorPart(
+				string.format("SummitFlagPole_%d_%s", fIdx, if side < 0 then "L" else "R"),
+				Vector3.new(0.45, 8.5, 0.45),
+				CFrame.new(side * 14.4, 4.25, fz),
+				Color3.fromRGB(218, 224, 236),
+				Enum.Material.Metal
+			)
+			addDecorPart(
+				string.format("SummitFlagCloth_%d_%s", fIdx, if side < 0 then "L" else "R"),
+				Vector3.new(2.6, 1.5, 0.2),
+				CFrame.new(side * 13.0, 7.6, fz),
+				if fIdx % 2 == 0 then Color3.fromRGB(255, 210, 62) else Color3.fromRGB(72, 238, 148),
+				Enum.Material.Neon,
+				0.12
+			)
+		end
+	end
+
+	-- Bục Cúp Vàng Vinh Quang đặt sát mép sau đảo 500M (Z = -1513.5, không cản kéo thùng!)
+	addDecorPart(
+		"SummitTrophyPedestal",
+		Vector3.new(7.5, 2.2, 5.2),
+		CFrame.new(0, 1.13, -1513.5),
+		Color3.fromRGB(238, 242, 250),
+		Enum.Material.Marble
+	)
+	local trophyCup = addDecorPart(
+		"SummitGoldenTrophy",
+		Vector3.new(2.8, 4.2, 2.8),
+		CFrame.new(0, 4.3, -1513.5) * CFrame.Angles(0, math.rad(45), 0),
+		Color3.fromRGB(255, 218, 62),
+		Enum.Material.Neon
+	)
+	addDecorPart(
+		"SummitTrophyCrown",
+		Vector3.new(4.2, 1.1, 4.2),
+		CFrame.new(0, 6.7, -1513.5) * CFrame.Angles(0, math.rad(22), 0),
+		Color3.fromRGB(255, 242, 138),
+		Enum.Material.Neon
+	)
+	local trophyLight = Instance.new("PointLight")
+	trophyLight.Color = Color3.fromRGB(255, 225, 110)
+	trophyLight.Brightness = 2.0
+	trophyLight.Range = 28
+	trophyLight.Shadows = false
+	trophyLight.Parent = trophyCup
 end
 
 -- Dựng Trụ Bật / Tắt Chế Độ Đèo Bão Tố (Hardcore x1.5 Xu) tại mép trái sân xuất phát (X = -15, Z = 8)
@@ -945,6 +1166,47 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 				else "ĐÈO BÃO TỐ: TẮT\nGiữ [E] để bật Hardcore x1.5 Xu!"
 			lbl.BackgroundColor3 = if enabled then Color3.fromRGB(74, 22, 86) else Color3.fromRGB(22, 34, 54)
 			lbl.TextColor3 = if enabled then Color3.fromRGB(255, 210, 255) else Color3.fromRGB(145, 230, 255)
+		end
+	end
+end
+
+function CourseBuilder.ApplyAtmosphereForRun(courseFolder: Folder, stormEnabled: boolean, modifierId: string?)
+	CourseBuilder.SetStormModeVisuals(courseFolder, stormEnabled)
+	if stormEnabled then
+		return
+	end
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
+	if modifierId == "GoldenRush" then
+		Lighting.ClockTime = 16.9
+		Lighting.Brightness = 2.45
+		if atmo then
+			atmo.Color = Color3.fromRGB(255, 226, 160)
+			atmo.Decay = Color3.fromRGB(215, 160, 88)
+		end
+		if bloom then
+			bloom.Intensity = 0.34
+		end
+	elseif modifierId == "LowGravity" then
+		Lighting.ClockTime = 18.1
+		Lighting.Brightness = 1.9
+		if atmo then
+			atmo.Color = Color3.fromRGB(165, 205, 255)
+			atmo.Decay = Color3.fromRGB(92, 125, 195)
+		end
+	elseif modifierId == "SlipperyChaos" then
+		Lighting.ClockTime = 14.5
+		Lighting.Brightness = 2.15
+		if atmo then
+			atmo.Density = 0.32
+			atmo.Color = Color3.fromRGB(185, 232, 255)
+		end
+	elseif modifierId == "MeteorShower" then
+		Lighting.ClockTime = 17.6
+		Lighting.Brightness = 1.85
+		if atmo then
+			atmo.Color = Color3.fromRGB(255, 175, 138)
+			atmo.Decay = Color3.fromRGB(155, 86, 72)
 		end
 	end
 end
