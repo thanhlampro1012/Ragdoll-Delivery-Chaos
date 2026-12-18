@@ -229,7 +229,7 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	local completedQuest = DataManager.UpdateDailyQuestProgress(rescuer, "TeamRescueOrWin", 1, false)
 	local _, unlockedGuardian = DataManager.RecordTeammateRescue(rescuer)
 	if unlockedGuardian then
-		DataManager.SavePlayer(rescuer)
+		DataManager.RequestSave(rescuer)
 	end
 	if onPlayerProgressChanged then
 		onPlayerProgressChanged(rescuer)

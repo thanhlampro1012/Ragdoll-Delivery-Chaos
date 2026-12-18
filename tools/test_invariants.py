@@ -270,7 +270,7 @@ def test_hud_zindex_and_mobile_width(hud: str, mon: str, errors: list[str]) -> N
     pin_z = int(parse_number(hud, r"cratePin\.ZIndex\s*=\s*(\d+)", "cratePin.ZIndex"))
     player_pin_z = int(parse_number(hud, r"playerPin\.ZIndex\s*=\s*(\d+)", "playerPin.ZIndex"))
     max_track_z = max(pin_z, player_pin_z)
-    for modal in ("shopModal", "questModal", "summaryCard"):
+    for modal in ("shopModal", "questModal", "summaryCard", "onboardingCard"):
         mz = int(parse_number(hud, rf"{modal}\.ZIndex\s*=\s*(\d+)", f"{modal}.ZIndex"))
         if mz <= max_track_z:
             errors.append(f"[HUD] {modal}.ZIndex ({mz}) <= max Mini-Map ZIndex ({max_track_z}) -> bi cham Mini-Map de len!")
@@ -287,12 +287,52 @@ def test_hud_zindex_and_mobile_width(hud: str, mon: str, errors: list[str]) -> N
             errors.append(f"[SYNC] MonetizationService.SyncPerks thieu truong '{sync_field}' cho DeliveryHUD")
 
 
+def test_production_hardening(cb: str, dm: str, ms: str, hud: str, errors: list[str]) -> None:
+    # 1. DataManager phai dung UpdateAsync thay vi SetAsync de chong ghi de mat tien trinh khi rejoin
+    if "storeRef:UpdateAsync(" not in dm:
+        errors.append("[DATA] DataManager.SavePlayer chua dung UpdateAsync an toan!")
+    if "storeRef:SetAsync(" in dm:
+        errors.append("[DATA] DataManager van con dung SetAsync de ghi de mu!")
+
+    # 2. Main.server phai dat RespawnTime nhanh (1.5..4.0s) va KHONG goi SavePlayer dong bo trong Heartbeat
+    respawn_t = parse_number(ms, r"Players\.RespawnTime\s*=\s*([\d.]+)", "Players.RespawnTime")
+    if respawn_t < 1.5 or respawn_t > 4.0:
+        errors.append(f"[SERVER] Players.RespawnTime = {respawn_t}s nam ngoai khoang muot 1.5..4.0s")
+    hb_idx = ms.find("RunService.Heartbeat:Connect(")
+    if hb_idx == -1:
+        errors.append("[SERVER] Khong tim thay vong lap RunService.Heartbeat trong Main.server.luau")
+    elif "DataManager.SavePlayer(" in ms[hb_idx:]:
+        errors.append("[SERVER] Main.server goi DataManager.SavePlayer dong bo trong Heartbeat (gay tre HUD 500M)!")
+
+    # 3. Hau canh nui 3D phai nam ngoai hanh lang cau (distX >= 80, bien may duoi FallVoidY = -36) va khong va cham
+    scenery_idx = cb.find("local function buildMountainScenery(")
+    if scenery_idx == -1:
+        errors.append("[SCENERY] Thieu ham buildMountainScenery trong CourseBuilder.luau")
+    else:
+        scenery_end = cb.find("\n-- Dựng Trụ Bật / Tắt", scenery_idx)
+        scenery_src = cb[scenery_idx : scenery_end if scenery_end != -1 else scenery_idx + 4500]
+        dist_base = parse_number(scenery_src, r"local distX\s*=\s*(\d+)", "MountainScenery.distX")
+        if dist_base < 80:
+            errors.append(f"[SCENERY] MountainScenery distX ({dist_base}) < 80 -> nguy co cham mat cau!")
+        if "w.CanCollide = false" not in scenery_src or "w.CastShadow = false" not in scenery_src:
+            errors.append("[SCENERY] MountainScenery thieu CanCollide=false hoac CastShadow=false (ton FPS Mobile)")
+        mist_y = parse_number(scenery_src, r"ValleyMistDeck_[^}]+?Vector3\.new\(\s*0\s*,\s*([-\d.]+)", "ValleyMistDeck.Y")
+        if mist_y >= -45.0:
+            errors.append(f"[SCENERY] ValleyMistDeck Y={mist_y} qua cao (phai < -45 duoi FallVoidY=-36)")
+
+    # 4. Am thanh gio nen phai dong bo voi nut LOA/TAT
+    if "AmbientMountainWind" not in hud or "refreshAmbientWind()" not in hud:
+        errors.append("[AUDIO] DeliveryHUD thieu AmbientMountainWind hoac chua noi refreshAmbientWind vao nut mute")
+
+
 def main() -> int:
     errors: list[str] = []
     gc = read_text("src/shared/GameConfig.luau")
     cb = read_text("src/server/CourseBuilder.luau")
     cs = read_text("src/server/CargoAndRopeService.luau")
     hd = read_text("src/server/HazardDirector.luau")
+    dm = read_text("src/server/DataManager.luau")
+    ms = read_text("src/server/Main.server.luau")
     mon = read_text("src/server/MonetizationService.luau")
     hud = read_text("src/client/DeliveryHUD.client.luau")
 
@@ -303,6 +343,7 @@ def main() -> int:
         (test_config_integrity, (gc, errors)),
         (test_server_memory_cleanup, (errors,)),
         (test_hud_zindex_and_mobile_width, (hud, mon, errors)),
+        (test_production_hardening, (cb, dm, ms, hud, errors)),
     ):
         try:
             test_fn(*args)
@@ -314,7 +355,7 @@ def main() -> int:
         for e in errors:
             print(" -", e)
         return 1
-    print("[INVARIANTS PASSED] 6/6 nhom bat bien (Dia hinh, Quy dao, Chong Farm, Config, Bo nho, HUD Mobile) dat 100%!")
+    print("[INVARIANTS PASSED] 7/7 nhom bat bien (Dia hinh, Quy dao, Chong Farm, Config, Bo nho, HUD Mobile, Production) dat 100%!")
     return 0
 
 

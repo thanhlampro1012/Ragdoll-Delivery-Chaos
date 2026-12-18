@@ -1007,7 +1007,7 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	local completedQuest = DataManager.UpdateDailyQuestProgress(rescuer, "TeamRescueOrWin", 1, false)
 	local _, unlockedGuardian = DataManager.RecordTeammateRescue(rescuer)
 	if unlockedGuardian then
-		DataManager.SavePlayer(rescuer)
+		DataManager.RequestSave(rescuer)
 	end
 	if onPlayerProgressChanged then
 		onPlayerProgressChanged(rescuer)
@@ -2830,6 +2830,159 @@ function CourseBuilder.SetupLighting()
 	atmo.Color = Color3.fromRGB(195, 215, 245)
 	atmo.Decay = Color3.fromRGB(130, 150, 185)
 	atmo.Parent = Lighting
+
+	local sunRays = (Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?) or Instance.new("SunRaysEffect")
+	sunRays.Name = "MountainSunRays"
+	sunRays.Intensity = 0.085
+	sunRays.Spread = 0.65
+	sunRays.Parent = Lighting
+
+	local bloom = (Lighting:FindFirstChild("MountainBloom") :: BloomEffect?) or Instance.new("BloomEffect")
+	bloom.Name = "MountainBloom"
+	bloom.Intensity = 0.22
+	bloom.Size = 18
+	bloom.Threshold = 1.55
+	bloom.Parent = Lighting
+
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local clouds = (terrain:FindFirstChild("MountainValleyClouds") :: Clouds?) or Instance.new("Clouds")
+		clouds.Name = "MountainValleyClouds"
+		clouds.Cover = 0.54
+		clouds.Density = 0.46
+		clouds.Color = Color3.fromRGB(255, 240, 222)
+		clouds.Parent = terrain
+	end
+end
+
+-- Dựng dãy núi đá Low-Poly & biển mây dưới vực (CanCollide=false, CastShadow=false, cách mép đường >= 40 studs -> 0 ảnh hưởng vật lý & giữ 60 FPS Mobile!)
+local function buildMountainScenery(sceneryFolder: Folder)
+	local function addWedge(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+		local w = Instance.new("WedgePart")
+		w.Name = name
+		w.Size = size
+		w.CFrame = cf
+		w.Color = color
+		w.Material = material
+		w.Anchored = true
+		w.CanCollide = false
+		w.CanQuery = false
+		w.CanTouch = false
+		w.CastShadow = false
+		w.TopSurface = Enum.SurfaceType.Smooth
+		w.BottomSurface = Enum.SurfaceType.Smooth
+		w.Parent = sceneryFolder
+	end
+
+	for sliceIdx = 1, 12 do
+		local zPos = 90 - (sliceIdx - 1) * 150
+		local isSnowZone = zPos <= -560
+		local isSummitZone = zPos <= -1180
+
+		local rockColor = if isSummitZone
+			then Color3.fromRGB(76, 86, 114)
+			elseif isSnowZone then Color3.fromRGB(92, 106, 128)
+			else Color3.fromRGB(118, 96, 86)
+		local capColor = if isSnowZone
+			then Color3.fromRGB(238, 246, 255)
+			else Color3.fromRGB(142, 118, 98)
+		local capMaterial = if isSnowZone then Enum.Material.Snow else Enum.Material.Slate
+
+		for _, side in ipairs({ -1, 1 }) do
+			local sideSeed = if side > 0 then 11 else 5
+			local distX = 86 + ((sliceIdx * 17 + sideSeed) % 30) -- 86..115 studs từ tâm đường
+			local widthX = 34 + ((sliceIdx * 13 + sideSeed) % 16) -- 34..49 studs -> mép trong luôn >= 61 studs (rất xa mặt cầu +-17)
+			local depthZ = 56 + ((sliceIdx * 19 + sideSeed) % 28)
+			local heightY = 110 + ((sliceIdx * 29 + sideSeed) % 72)
+			local baseBottomY = -125
+			local centerY = baseBottomY + heightY * 0.5
+			local yaw = if side < 0 then math.rad(90) else math.rad(-90)
+
+			local peakTag = string.format("MountainPeak_%d_%s", sliceIdx, if side < 0 then "L" else "R")
+			addWedge(
+				peakTag,
+				Vector3.new(depthZ, heightY, widthX),
+				CFrame.new(side * distX, centerY, zPos) * CFrame.Angles(0, yaw, 0),
+				rockColor,
+				Enum.Material.Slate
+			)
+
+			local capH = math.floor(heightY * 0.32)
+			local capW = math.floor(widthX * 0.62)
+			local capD = math.floor(depthZ * 0.66)
+			local topY = baseBottomY + heightY
+			addWedge(
+				peakTag .. "_Cap",
+				Vector3.new(capD, capH, capW),
+				CFrame.new(side * (distX + 4), topY + capH * 0.34, zPos) * CFrame.Angles(0, yaw, 0),
+				capColor,
+				capMaterial
+			)
+		end
+	end
+
+	-- 3 Đỉnh núi biểu tượng phía sau vạch đích 500M (Z <= -1635, tạo khung hình đỉnh đèo hoành tráng từ ngay Trạm 0M!)
+	addWedge(
+		"SummitHeroPeak_L",
+		Vector3.new(90, 210, 74),
+		CFrame.new(-74, -22, -1635) * CFrame.Angles(0, math.rad(130), 0),
+		Color3.fromRGB(72, 82, 112),
+		Enum.Material.Slate
+	)
+	addWedge(
+		"SummitHeroPeak_L_Cap",
+		Vector3.new(54, 68, 44),
+		CFrame.new(-76, 108, -1635) * CFrame.Angles(0, math.rad(130), 0),
+		Color3.fromRGB(246, 244, 252),
+		Enum.Material.Snow
+	)
+	addWedge(
+		"SummitHeroPeak_R",
+		Vector3.new(92, 225, 76),
+		CFrame.new(74, -18, -1645) * CFrame.Angles(0, math.rad(-130), 0),
+		Color3.fromRGB(70, 80, 110),
+		Enum.Material.Slate
+	)
+	addWedge(
+		"SummitHeroPeak_R_Cap",
+		Vector3.new(56, 74, 46),
+		CFrame.new(76, 118, -1645) * CFrame.Angles(0, math.rad(-130), 0),
+		Color3.fromRGB(246, 244, 252),
+		Enum.Material.Snow
+	)
+	addWedge(
+		"SummitHeroPeak_Center",
+		Vector3.new(130, 270, 105),
+		CFrame.new(0, 6, -1740) * CFrame.Angles(0, math.pi, 0),
+		Color3.fromRGB(64, 74, 106),
+		Enum.Material.Slate
+	)
+	addWedge(
+		"SummitHeroPeak_Center_Cap",
+		Vector3.new(82, 92, 66),
+		CFrame.new(0, 168, -1742) * CFrame.Angles(0, math.pi, 0),
+		Color3.fromRGB(252, 246, 240),
+		Enum.Material.Snow
+	)
+
+	-- Lớp biển mây mù nhẹ sâu dưới đáy vực (Y = -68, dưới FallVoidY = -36 nên không ảnh hưởng rơi vực)
+	for cloudIdx = 1, 8 do
+		local cz = 60 - (cloudIdx - 1) * 230
+		makePart({
+			Name = "ValleyMistDeck_" .. tostring(cloudIdx),
+			Size = Vector3.new(340, 4, 210),
+			Position = Vector3.new(0, -68 - (cloudIdx % 2) * 5, cz),
+			Color = Color3.fromRGB(235, 240, 252),
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.42,
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = sceneryFolder,
+		})
+	end
 end
 
 -- Dựng Trụ Bật / Tắt Chế Độ Đèo Bão Tố (Hardcore x1.5 Xu) tại mép trái sân xuất phát (X = -15, Z = 8)
@@ -2970,6 +3123,10 @@ end
 
 function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolean)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local sunRays = Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?
+	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	local clouds = if terrain then terrain:FindFirstChild("MountainValleyClouds") :: Clouds? else nil
 	if enabled then
 		Lighting.ClockTime = 19.2
 		Lighting.Brightness = 1.65
@@ -2979,6 +3136,19 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 			atmo.Density = 0.42
 			atmo.Color = Color3.fromRGB(165, 130, 225)
 			atmo.Decay = Color3.fromRGB(95, 70, 140)
+		end
+		if sunRays then
+			sunRays.Intensity = 0.025
+		end
+		if bloom then
+			bloom.Intensity = 0.36
+			bloom.Size = 22
+			bloom.Threshold = 1.35
+		end
+		if clouds then
+			clouds.Cover = 0.84
+			clouds.Density = 0.78
+			clouds.Color = Color3.fromRGB(142, 120, 178)
 		end
 	else
 		CourseBuilder.SetupLighting()
@@ -3055,10 +3225,14 @@ function CourseBuilder.SyncUnlockedCheckpoints(courseFolder: Folder, unlockedMax
 	end
 end
 
-function CourseBuilder.BuildCourse(): Folder
+function CourseBuilder.BuildCourse(forceRebuild: boolean?): Folder
 	CourseBuilder.SetupLighting()
 
 	local existing = Workspace:FindFirstChild("DeliveryCourse") :: Folder?
+	if existing and forceRebuild == true then
+		existing:Destroy()
+		existing = nil
+	end
 	if existing then
 		-- Tương thích ngược cho map tự bung trong Studio: chỉ bổ sung các trụ/thư mục mới nếu thiếu, không ghi đè trang trí sẵn
 		local existingStatic = existing:FindFirstChild("TrackSegments") :: Folder?
@@ -3088,6 +3262,12 @@ function CourseBuilder.BuildCourse(): Folder
 			local gb = Instance.new("Folder")
 			gb.Name = "GlassBridgeTiles"
 			gb.Parent = existing
+		end
+		if not existing:FindFirstChild("MountainScenery") then
+			local ms = Instance.new("Folder")
+			ms.Name = "MountainScenery"
+			ms.Parent = existing
+			buildMountainScenery(ms)
 		end
 		return existing
 	end
@@ -3119,6 +3299,10 @@ function CourseBuilder.BuildCourse(): Folder
 	local glassBridgeFolder = Instance.new("Folder")
 	glassBridgeFolder.Name = "GlassBridgeTiles"
 	glassBridgeFolder.Parent = course
+
+	local sceneryFolder = Instance.new("Folder")
+	sceneryFolder.Name = "MountainScenery"
+	sceneryFolder.Parent = course
 
 	-- 0. Sân Trạm Giao Nhận Xuất Phát (mặt trên Y = +0.03 tránh Z-fighting tại mối nối Cầu Treo!)
 	makePart({
@@ -3356,6 +3540,7 @@ function CourseBuilder.BuildCourse(): Folder
 	end
 
 	buildBouncePads(bouncePadsFolder)
+	buildMountainScenery(sceneryFolder)
 
 	return course
 end
@@ -3421,6 +3606,26 @@ export type CarrierProfile = {
 }
 
 local profiles: { [Player]: CarrierProfile } = {}
+local savingInFlight: { [Player]: boolean } = {}
+local pendingSave: { [Player]: boolean } = {}
+
+local function cloneBoolMap(src: { [string]: boolean }): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for k, v in pairs(src) do
+		if v == true then
+			out[k] = true
+		end
+	end
+	return out
+end
+
+local function cloneNumMap(src: { [string]: number }): { [string]: number }
+	return table.clone(src)
+end
+
+local function cloneStringList(src: { string }): { string }
+	return table.clone(src)
+end
 
 local function getCurrentUtcDay(): number
 	return math.floor(os.time() / 86400)
@@ -3615,7 +3820,7 @@ function DataManager.SavePlayer(player: Player): boolean
 		return true
 	end
 	if not prof.LoadedFromStore then
-		warn("[DataManager] Bo qua SetAsync cho " .. player.Name .. " vi GetAsync chua thanh cong.")
+		warn("[DataManager] Bo qua UpdateAsync cho " .. player.Name .. " vi GetAsync chua thanh cong.")
 		return false
 	end
 
@@ -3632,23 +3837,161 @@ function DataManager.SavePlayer(player: Player): boolean
 		HasJetpackPass = prof.HasJetpackPass,
 		HasGoldenVIP = prof.HasGoldenVIP,
 		HasHeavyHelmet = prof.HasHeavyHelmet,
-		UnlockedRopeSkins = prof.UnlockedRopeSkins,
+		UnlockedRopeSkins = cloneBoolMap(prof.UnlockedRopeSkins),
 		EquippedRopeSkin = prof.EquippedRopeSkin,
-		RedeemedCodes = prof.RedeemedCodes,
-		LoggedOnboardingSteps = prof.LoggedOnboardingSteps,
+		RedeemedCodes = cloneBoolMap(prof.RedeemedCodes),
+		LoggedOnboardingSteps = cloneBoolMap(prof.LoggedOnboardingSteps),
 		DailyQuestDay = prof.DailyQuestDay,
-		DailyQuestProgress = prof.DailyQuestProgress,
-		DailyQuestClaimed = prof.DailyQuestClaimed,
+		DailyQuestProgress = cloneNumMap(prof.DailyQuestProgress),
+		DailyQuestClaimed = cloneBoolMap(prof.DailyQuestClaimed),
 		LoginStreak = prof.LoginStreak,
 		LastLoginClaimDay = prof.LastLoginClaimDay,
 		RescuesCompleted = prof.RescuesCompleted,
-		UnlockedAchievements = prof.UnlockedAchievements,
-		ProcessedReceipts = prof.ProcessedReceipts,
+		UnlockedAchievements = cloneBoolMap(prof.UnlockedAchievements),
+		ProcessedReceipts = cloneStringList(prof.ProcessedReceipts),
 	}
 
 	for _ = 1, 3 do
 		local ok = pcall(function()
-			storeRef:SetAsync(key, payload)
+			storeRef:UpdateAsync(key, function(oldRaw: any): any
+				local merged = {
+					DeliveryCoins = payload.DeliveryCoins,
+					DeliveriesCompleted = payload.DeliveriesCompleted,
+					BestMeters = payload.BestMeters,
+					BestRunSeconds = payload.BestRunSeconds,
+					TrollCharges = payload.TrollCharges,
+					HasMagnetGloves = payload.HasMagnetGloves,
+					HasSpikedBoots = payload.HasSpikedBoots,
+					HasJetpackPass = payload.HasJetpackPass,
+					HasGoldenVIP = payload.HasGoldenVIP,
+					HasHeavyHelmet = payload.HasHeavyHelmet,
+					UnlockedRopeSkins = cloneBoolMap(payload.UnlockedRopeSkins),
+					EquippedRopeSkin = payload.EquippedRopeSkin,
+					RedeemedCodes = cloneBoolMap(payload.RedeemedCodes),
+					LoggedOnboardingSteps = cloneBoolMap(payload.LoggedOnboardingSteps),
+					DailyQuestDay = payload.DailyQuestDay,
+					DailyQuestProgress = cloneNumMap(payload.DailyQuestProgress),
+					DailyQuestClaimed = cloneBoolMap(payload.DailyQuestClaimed),
+					LoginStreak = payload.LoginStreak,
+					LastLoginClaimDay = payload.LastLoginClaimDay,
+					RescuesCompleted = payload.RescuesCompleted,
+					UnlockedAchievements = cloneBoolMap(payload.UnlockedAchievements),
+					ProcessedReceipts = cloneStringList(payload.ProcessedReceipts),
+				}
+
+				if type(oldRaw) == "table" then
+					merged.DeliveriesCompleted = math.max(
+						merged.DeliveriesCompleted,
+						math.max(0, math.floor(tonumber(oldRaw.DeliveriesCompleted) or 0))
+					)
+					merged.BestMeters = math.max(
+						merged.BestMeters,
+						math.max(0, math.floor(tonumber(oldRaw.BestMeters) or 0))
+					)
+					merged.RescuesCompleted = math.max(
+						merged.RescuesCompleted,
+						math.max(0, math.floor(tonumber(oldRaw.RescuesCompleted) or 0))
+					)
+
+					local oldBestRun = tonumber(oldRaw.BestRunSeconds) or 0
+					if oldBestRun >= 15 and (merged.BestRunSeconds <= 0 or oldBestRun < merged.BestRunSeconds) then
+						merged.BestRunSeconds = math.floor(oldBestRun * 10 + 0.5) / 10
+					end
+
+					merged.HasMagnetGloves = merged.HasMagnetGloves or oldRaw.HasMagnetGloves == true
+					merged.HasSpikedBoots = merged.HasSpikedBoots or oldRaw.HasSpikedBoots == true
+					merged.HasJetpackPass = merged.HasJetpackPass or oldRaw.HasJetpackPass == true
+					merged.HasGoldenVIP = merged.HasGoldenVIP or oldRaw.HasGoldenVIP == true
+					merged.HasHeavyHelmet = merged.HasHeavyHelmet or oldRaw.HasHeavyHelmet == true
+
+					if type(oldRaw.UnlockedRopeSkins) == "table" then
+						for skinId, owned in pairs(oldRaw.UnlockedRopeSkins) do
+							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
+								merged.UnlockedRopeSkins[skinId] = true
+							end
+						end
+					end
+					if type(oldRaw.RedeemedCodes) == "table" then
+						for codeKey, redeemed in pairs(oldRaw.RedeemedCodes) do
+							if type(codeKey) == "string" and redeemed == true then
+								merged.RedeemedCodes[codeKey] = true
+							end
+						end
+					end
+					if type(oldRaw.LoggedOnboardingSteps) == "table" then
+						for stepKey, logged in pairs(oldRaw.LoggedOnboardingSteps) do
+							if type(stepKey) == "string" and logged == true then
+								merged.LoggedOnboardingSteps[stepKey] = true
+							end
+						end
+					end
+					if type(oldRaw.UnlockedAchievements) == "table" then
+						for achId, unlocked in pairs(oldRaw.UnlockedAchievements) do
+							if type(achId) == "string" and unlocked == true and GameConfig.ACHIEVEMENTS[achId] ~= nil then
+								merged.UnlockedAchievements[achId] = true
+							end
+						end
+					end
+
+					local oldQuestDay = math.max(0, math.floor(tonumber(oldRaw.DailyQuestDay) or 0))
+					if oldQuestDay == merged.DailyQuestDay then
+						if type(oldRaw.DailyQuestProgress) == "table" then
+							for qId, val in pairs(oldRaw.DailyQuestProgress) do
+								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil then
+									local oldNum = math.min(
+										GameConfig.DAILY_QUESTS[qId].Target,
+										math.max(0, math.floor(tonumber(val) or 0))
+									)
+									local curNum = merged.DailyQuestProgress[qId] or 0
+									if oldNum > curNum then
+										merged.DailyQuestProgress[qId] = oldNum
+									end
+								end
+							end
+						end
+						if type(oldRaw.DailyQuestClaimed) == "table" then
+							for qId, claimed in pairs(oldRaw.DailyQuestClaimed) do
+								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil and claimed == true then
+									merged.DailyQuestClaimed[qId] = true
+								end
+							end
+						end
+					end
+
+					local oldLoginDay = math.max(0, math.floor(tonumber(oldRaw.LastLoginClaimDay) or 0))
+					if oldLoginDay > merged.LastLoginClaimDay then
+						merged.LastLoginClaimDay = oldLoginDay
+						merged.LoginStreak = math.clamp(
+							math.floor(tonumber(oldRaw.LoginStreak) or merged.LoginStreak),
+							0,
+							#GameConfig.DAILY_LOGIN_REWARDS
+						)
+					end
+
+					if type(oldRaw.ProcessedReceipts) == "table" then
+						local combined: { string } = {}
+						local seen: { [string]: boolean } = {}
+						for _, rId in ipairs(oldRaw.ProcessedReceipts) do
+							if type(rId) == "string" and not seen[rId] then
+								seen[rId] = true
+								table.insert(combined, rId)
+							end
+						end
+						for _, rId in ipairs(merged.ProcessedReceipts) do
+							if not seen[rId] then
+								seen[rId] = true
+								table.insert(combined, rId)
+							end
+						end
+						while #combined > MAX_SAVED_RECEIPTS do
+							table.remove(combined, 1)
+						end
+						merged.ProcessedReceipts = combined
+					end
+				end
+
+				return merged
+			end)
 		end)
 		if ok then
 			return true
@@ -3656,6 +3999,26 @@ function DataManager.SavePlayer(player: Player): boolean
 		task.wait(0.4)
 	end
 	return false
+end
+
+-- Lưu nền bất đồng bộ + gom nhiều yêu cầu liên tiếp của cùng 1 người chơi để không chặn Heartbeat / UI Banner
+function DataManager.RequestSave(player: Player)
+	if not profiles[player] or not store then
+		return
+	end
+	if savingInFlight[player] then
+		pendingSave[player] = true
+		return
+	end
+	savingInFlight[player] = true
+	task.spawn(function()
+		repeat
+			pendingSave[player] = nil
+			DataManager.SavePlayer(player)
+		until not pendingSave[player] or not profiles[player]
+		savingInFlight[player] = nil
+		pendingSave[player] = nil
+	end)
 end
 
 function DataManager.GetProfile(player: Player): CarrierProfile?
@@ -3876,8 +4239,11 @@ function DataManager.MarkReceiptProcessed(player: Player, purchaseId: string)
 end
 
 function DataManager.CleanupPlayer(player: Player)
+	pendingSave[player] = nil
 	DataManager.SavePlayer(player)
 	profiles[player] = nil
+	savingInFlight[player] = nil
+	pendingSave[player] = nil
 end
 
 function DataManager.Init()
@@ -4514,6 +4880,7 @@ local HazardDirector = require(ServerFolder:WaitForChild("HazardDirector"))
 local MonetizationService = require(ServerFolder:WaitForChild("MonetizationService"))
 
 -- 1. Khởi tạo Bản đồ 500M, Dịch vụ & Kiện Hàng đầu tiên
+Players.RespawnTime = 2.5
 RemotesInit.GetFolder()
 local courseFolder = CourseBuilder.BuildCourse()
 DataManager.Init()
@@ -4825,7 +5192,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 			DataManager.MarkOnboardingStep(plr, 4) -- Bước 4: CompletedFirst500M
 			RagdollManager.RefreshCarrierBadge(plr)
 			MonetizationService.SyncPerks(plr)
-			DataManager.SavePlayer(plr)
+			DataManager.RequestSave(plr)
 
 			summaryEvent:FireClient(plr, {
 				Action = "Show",
@@ -5116,7 +5483,7 @@ function MonetizationService.Init()
 		end
 
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			"Đã trang bị thành công: " .. spec.DisplayName,
@@ -5153,7 +5520,7 @@ function MonetizationService.Init()
 			prof.EquippedRopeSkin = skinId
 			CargoAndRopeService.RefreshPlayerRopeSkin(player)
 			MonetizationService.SyncPerks(player)
-			DataManager.SavePlayer(player)
+			DataManager.RequestSave(player)
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
 				"Đã trang bị hiệu ứng dây: " .. spec.DisplayName .. "!",
@@ -5175,7 +5542,7 @@ function MonetizationService.Init()
 		prof.EquippedRopeSkin = skinId
 		CargoAndRopeService.RefreshPlayerRopeSkin(player)
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			"Mở khóa & trang bị thành công: " .. spec.DisplayName .. "!",
@@ -5231,7 +5598,7 @@ function MonetizationService.Init()
 		end
 
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			"NHẬP MÃ [" .. code .. "] THÀNH CÔNG! Nhận ngay " .. spec.Description .. "!",
@@ -5262,7 +5629,7 @@ function MonetizationService.Init()
 			end
 
 			MonetizationService.SyncPerks(player)
-			DataManager.SavePlayer(player)
+			DataManager.RequestSave(player)
 			local bonusTroll = if rewardSpec.TrollCharges > 0
 				then string.format(" + %d Lượt Đẩy Bạn [G]", rewardSpec.TrollCharges)
 				else ""
@@ -5301,7 +5668,7 @@ function MonetizationService.Init()
 		prof.DailyQuestClaimed[questId] = true
 		DataManager.AddCoins(player, spec.RewardCoins, true, "DailyQuest_" .. questId)
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
@@ -6210,6 +6577,7 @@ end)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
+local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -6295,13 +6663,27 @@ topStroke.Parent = topBar
 
 local headerLbl = Instance.new("TextLabel")
 headerLbl.Position = UDim2.fromOffset(12, 5)
-headerLbl.Size = UDim2.new(1, -62, 0, 25)
+headerLbl.Size = UDim2.new(1, -88, 0, 25)
 headerLbl.BackgroundTransparency = 1
 headerLbl.Font = Enum.Font.GothamBold
 headerLbl.TextColor3 = Color3.fromRGB(255, 225, 105)
 headerLbl.Text = "ĐỘ CAO: 0 / 500M  |  Chặng 1: Cầu Treo Gió Tạt"
 headerLbl.Parent = topBar
 clampAutoText(headerLbl, 10, 14)
+
+-- Nút [?] mở lại Thẻ Hướng Dẫn Nhanh 3 Bước bất cứ lúc nào (cách headerLbl 6px và nút LOA 4px)
+local btnQuickGuide = Instance.new("TextButton")
+btnQuickGuide.Name = "QuickGuideBtn"
+btnQuickGuide.AnchorPoint = Vector2.new(1, 0)
+btnQuickGuide.Position = UDim2.new(1, -48, 0, 6)
+btnQuickGuide.Size = UDim2.fromOffset(22, 22)
+btnQuickGuide.BackgroundColor3 = Color3.fromRGB(48, 76, 128)
+btnQuickGuide.Font = Enum.Font.GothamBlack
+btnQuickGuide.TextSize = 11
+btnQuickGuide.TextColor3 = Color3.fromRGB(225, 242, 255)
+btnQuickGuide.Text = "?"
+btnQuickGuide.Parent = topBar
+addCorner(btnQuickGuide, 6)
 
 -- Nút Tắt / Mở Âm Thanh (SFX) gọn ở góc phải TopBar (dùng chữ ASCII/VN sạch, tránh ô vuông thiếu glyph trên Android)
 local btnMuteSfx = Instance.new("TextButton")
@@ -6322,7 +6704,34 @@ type MutedSoundEntry = {
 	Conn: RBXScriptConnection,
 }
 local isSfxMuted = false
+local isStormAmbient = false
 local mutedSounds: { [Sound]: MutedSoundEntry } = {}
+
+-- Âm thanh gió núi nền dịu nhẹ (2D trong SoundService, tự tăng lực trong Đèo Bão Tố và tắt hoàn toàn theo nút LOA / TẮT!)
+local existingAmbientWind = SoundService:FindFirstChild("AmbientMountainWind")
+if existingAmbientWind then
+	existingAmbientWind:Destroy()
+end
+local ambientWindSound = Instance.new("Sound")
+ambientWindSound.Name = "AmbientMountainWind"
+ambientWindSound.SoundId = GameConfig.SOUNDS.WindGust
+ambientWindSound.Looped = true
+ambientWindSound.PlaybackSpeed = 0.55
+ambientWindSound.Volume = 0.055
+ambientWindSound.Parent = SoundService
+ambientWindSound:Play()
+
+local function refreshAmbientWind()
+	if isSfxMuted then
+		ambientWindSound.Volume = 0
+	elseif isStormAmbient then
+		ambientWindSound.Volume = 0.125
+		ambientWindSound.PlaybackSpeed = 0.82
+	else
+		ambientWindSound.Volume = 0.055
+		ambientWindSound.PlaybackSpeed = 0.55
+	end
+end
 
 local function muteSingleSound(snd: Sound)
 	if mutedSounds[snd] then
@@ -6369,6 +6778,7 @@ btnMuteSfx.Activated:Connect(function()
 		end
 		table.clear(mutedSounds)
 	end
+	refreshAmbientWind()
 end)
 
 local crateIntegrityLbl = Instance.new("TextLabel")
@@ -7325,10 +7735,129 @@ local statBestMetersVal = makeStatTile(2, "KỶ LỤC MÉT", "0M", Color3.fromRG
 local statBestRunVal = makeStatTile(3, "SPEEDRUN PB", "—", Color3.fromRGB(255, 222, 85))
 local statRescuesVal = makeStatTile(4, "CỨU ĐỒNG ĐỘI", "0", Color3.fromRGB(95, 245, 225))
 
+-- 4D. Thẻ Hướng Dẫn Tân Thủ 1 Lần (3 bước cực gọn cho người mới, 1 chạm đóng & tự ẩn ngay khi móc dây!)
+local onboardingCard = Instance.new("Frame")
+onboardingCard.Name = "OnboardingQuickStartCard"
+onboardingCard.AnchorPoint = Vector2.new(0.5, 0.5)
+onboardingCard.Position = UDim2.fromScale(0.5, 0.48)
+onboardingCard.Size = UDim2.fromOffset(420, 258)
+onboardingCard.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+onboardingCard.BackgroundTransparency = 0.04
+onboardingCard.Visible = false
+onboardingCard.ZIndex = 12
+onboardingCard.Parent = gui
+addCorner(onboardingCard, 14)
+
+local onboardingStroke = Instance.new("UIStroke")
+onboardingStroke.Color = Color3.fromRGB(255, 210, 75)
+onboardingStroke.Thickness = 2
+onboardingStroke.Parent = onboardingCard
+
+local onboardingTitle = Instance.new("TextLabel")
+onboardingTitle.Position = UDim2.fromOffset(14, 10)
+onboardingTitle.Size = UDim2.new(1, -28, 0, 24)
+onboardingTitle.BackgroundTransparency = 1
+onboardingTitle.Font = Enum.Font.GothamBlack
+onboardingTitle.TextColor3 = Color3.fromRGB(255, 225, 95)
+onboardingTitle.Text = "HƯỚNG DẪN SHIPPER TÂN THỦ (3 BƯỚC)"
+onboardingTitle.ZIndex = 13
+onboardingTitle.Parent = onboardingCard
+clampAutoText(onboardingTitle, 11, 15)
+
+local onboardingSub = Instance.new("TextLabel")
+onboardingSub.Position = UDim2.fromOffset(14, 33)
+onboardingSub.Size = UDim2.new(1, -28, 0, 18)
+onboardingSub.BackgroundTransparency = 1
+onboardingSub.Font = Enum.Font.GothamMedium
+onboardingSub.TextColor3 = Color3.fromRGB(175, 205, 235)
+onboardingSub.Text = "Phối hợp kéo Kiện Hàng lên Đỉnh Đèo 500M để nhận Xu Giao Hàng!"
+onboardingSub.ZIndex = 13
+onboardingSub.Parent = onboardingCard
+clampAutoText(onboardingSub, 9, 12)
+
+local function addGuideStepRow(idx: number, badgeText: string, badgeCol: Color3, bodyText: string)
+	local row = Instance.new("Frame")
+	row.Position = UDim2.fromOffset(14, 58 + (idx - 1) * 48)
+	row.Size = UDim2.new(1, -28, 0, 42)
+	row.BackgroundColor3 = Color3.fromRGB(28, 36, 52)
+	row.ZIndex = 13
+	row.Parent = onboardingCard
+	addCorner(row, 9)
+
+	local badge = Instance.new("TextLabel")
+	badge.Position = UDim2.fromOffset(6, 7)
+	badge.Size = UDim2.fromOffset(88, 28)
+	badge.BackgroundColor3 = badgeCol
+	badge.Font = Enum.Font.GothamBlack
+	badge.TextColor3 = Color3.fromRGB(18, 22, 30)
+	badge.Text = badgeText
+	badge.ZIndex = 14
+	badge.Parent = row
+	addCorner(badge, 7)
+	clampAutoText(badge, 8, 11)
+
+	local body = Instance.new("TextLabel")
+	body.Position = UDim2.fromOffset(102, 4)
+	body.Size = UDim2.new(1, -108, 1, -8)
+	body.BackgroundTransparency = 1
+	body.Font = Enum.Font.GothamMedium
+	body.TextColor3 = Color3.fromRGB(235, 242, 255)
+	body.TextWrapped = true
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.Text = bodyText
+	body.ZIndex = 14
+	body.Parent = row
+	clampAutoText(body, 9, 11)
+end
+
+addGuideStepRow(
+	1,
+	"1. MÓC DÂY [R]",
+	Color3.fromRGB(85, 225, 255),
+	"Lại gần Kiện Hàng tại Trạm 0M, bấm [R] để móc dây kéo cùng đội (+25% Xu mỗi thành viên!)."
+)
+addGuideStepRow(
+	2,
+	"2. VƯỢT 500M",
+	Color3.fromRGB(255, 210, 75),
+	"Canh mũi tên Gió Đèo, né Búa/Cầu Kính/Đá Lăn & lưu trạm Checkpoint mỗi 100M."
+)
+addGuideStepRow(
+	3,
+	"3. CỨU NGUY [Q]",
+	Color3.fromRGB(95, 245, 175),
+	"Chạm đồng đội sắp rơi vực để Quăng Dây Cứu (+15 Xu) hoặc dùng [Q] Balô Phản Lực!"
+)
+
+local btnStartGuide = Instance.new("TextButton")
+btnStartGuide.Name = "DismissOnboardingBtn"
+btnStartGuide.AnchorPoint = Vector2.new(0.5, 1)
+btnStartGuide.Position = UDim2.new(0.5, 0, 1, -10)
+btnStartGuide.Size = UDim2.new(1, -28, 0, 38)
+btnStartGuide.BackgroundColor3 = Color3.fromRGB(40, 180, 102)
+btnStartGuide.Font = Enum.Font.GothamBlack
+btnStartGuide.TextColor3 = Color3.fromRGB(245, 255, 248)
+btnStartGuide.Text = "BẮT ĐẦU KHIÊNG NGAY!"
+btnStartGuide.ZIndex = 13
+btnStartGuide.Parent = onboardingCard
+addCorner(btnStartGuide, 10)
+clampAutoText(btnStartGuide, 11, 14)
+
+local onboardingGuideAutoShown = false
+local onboardingGuideDismissed = false
+
+local function dismissOnboardingGuide()
+	onboardingGuideDismissed = true
+	onboardingCard.Visible = false
+end
+
+btnStartGuide.Activated:Connect(dismissOnboardingGuide)
+
 -- 5. Nút bấm & Phím tắt PC
 local actionRemote = RemotesInit.GetEvent("CarrierActionRequest")
 
 btnRope.Activated:Connect(function()
+	dismissOnboardingGuide()
 	actionRemote:FireServer("ToggleRope")
 end)
 btnJetpack.Activated:Connect(function()
@@ -7346,6 +7875,7 @@ local function toggleShopModal()
 	if nextVisible then
 		questModal.Visible = false
 		summaryCard.Visible = false
+		dismissOnboardingGuide()
 	end
 end
 
@@ -7356,8 +7886,23 @@ local function toggleQuestModal()
 		codeBox:ReleaseFocus()
 		shopModal.Visible = false
 		summaryCard.Visible = false
+		dismissOnboardingGuide()
 	end
 end
+
+btnQuickGuide.Activated:Connect(function()
+	onboardingGuideAutoShown = true
+	local nextVisible = not onboardingCard.Visible
+	onboardingCard.Visible = nextVisible
+	if nextVisible then
+		codeBox:ReleaseFocus()
+		shopModal.Visible = false
+		questModal.Visible = false
+		summaryCard.Visible = false
+	else
+		onboardingGuideDismissed = true
+	end
+end)
 
 btnShop.Activated:Connect(toggleShopModal)
 btnQuests.Activated:Connect(toggleQuestModal)
@@ -7414,6 +7959,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.R then
+		dismissOnboardingGuide()
 		actionRemote:FireServer("ToggleRope")
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		actionRemote:FireServer("JetpackSave")
@@ -7429,6 +7975,27 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
 		toggleShopModal()
 	elseif input.KeyCode == Enum.KeyCode.M then
 		toggleQuestModal()
+	elseif input.KeyCode == Enum.KeyCode.H then
+		onboardingGuideAutoShown = true
+		local nextVisible = not onboardingCard.Visible
+		onboardingCard.Visible = nextVisible
+		if nextVisible then
+			codeBox:ReleaseFocus()
+			shopModal.Visible = false
+			questModal.Visible = false
+			summaryCard.Visible = false
+		else
+			onboardingGuideDismissed = true
+		end
+	elseif input.KeyCode == Enum.KeyCode.Escape then
+		if onboardingCard.Visible then
+			dismissOnboardingGuide()
+		elseif shopModal.Visible then
+			codeBox:ReleaseFocus()
+			shopModal.Visible = false
+		elseif questModal.Visible then
+			questModal.Visible = false
+		end
 	end
 end)
 
@@ -7625,10 +8192,29 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	statBestMetersVal.Text = string.format("%dM", bestMetersDone)
 	statBestRunVal.Text = if bestRunSec > 0 then formatRunClock(bestRunSec, true) else "—"
 	statRescuesVal.Text = tostring(rescuesDone)
+
+	-- Chỉ tự mở Thẻ Hướng Dẫn 1 lần cho người chơi mới tinh (chưa hoàn thành chuyến nào & chưa móc dây)
+	if not onboardingGuideAutoShown and not onboardingGuideDismissed then
+		onboardingGuideAutoShown = true
+		if
+			deliveriesDone == 0
+			and bestMetersDone < 100
+			and localPlayer:GetAttribute("IsTethered") ~= true
+			and not shopModal.Visible
+			and not questModal.Visible
+			and not summaryCard.Visible
+		then
+			onboardingCard.Visible = true
+		end
+	end
 end)
 
 RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
 	local isStorm = snap.IsStormMode == true
+	if isStorm ~= isStormAmbient then
+		isStormAmbient = isStorm
+		refreshAmbientWind()
+	end
 	local modePrefix = if isStorm then "[BÃO TỐ x1.5] " else ""
 	local runSec = tonumber(snap.RunSeconds) or 0
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
@@ -7858,6 +8444,7 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	codeBox:ReleaseFocus()
 	shopModal.Visible = false
 	questModal.Visible = false
+	dismissOnboardingGuide()
 	summaryCard.Visible = true
 
 	local startClock = os.clock()

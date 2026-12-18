@@ -14,7 +14,7 @@ Tệp này cung cấp ngữ cảnh chuẩn xác cho các AI Agent trong **Antigr
   - `TrackSegments` (chứa `StartDepotPlatform`, `CarrierSpawn`, `DepotLeaderboardBoard`, `StormModeConsole`, `CargoSelectorConsole`, và 5 mặt đường chặng từ `Z = 0` về `Z = -1500`).
   - `MovingHazards` (`Folder` chứa các Part có Attribute `HazardKind = "Pendulum" | "Spinner"`, `BaseZ`, `PhaseOffset`, `SpinSpeed`).
   - `Checkpoints` (`Folder` chứa `CheckpointPad_1..5` & `CheckpointArch_1..5` tại mỗi `-300 studs` tương đương `100M`).
-  - `BouncePads`, `DynamicHazards` (`RollingBoulder`), `GlassBridgeTiles` (21 tấm kính nứt vỡ Chặng 3).
+  - `BouncePads`, `DynamicHazards` (`RollingBoulder`), `GlassBridgeTiles` (21 tấm kính nứt vỡ Chặng 3), `MountainScenery` (hậu cảnh núi Low-Poly & biển mây `CanCollide = false`).
 - `Workspace.ActiveCargoCrate` (`Part` do `CargoAndRopeService` sinh động, bắt buộc giữ `SetNetworkOwner(nil)` trên Server và dùng Dây Lò Xo Giảm Chấn + `Beam` hiển thị, không dùng `RopeConstraint` vật lý giữa 2 Client).
 
 ## 3. Quy Tắc Vật Lý, Bảo Mật & Đóng Gói

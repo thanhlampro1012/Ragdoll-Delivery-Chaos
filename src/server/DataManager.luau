@@ -51,6 +51,26 @@ export type CarrierProfile = {
 }
 
 local profiles: { [Player]: CarrierProfile } = {}
+local savingInFlight: { [Player]: boolean } = {}
+local pendingSave: { [Player]: boolean } = {}
+
+local function cloneBoolMap(src: { [string]: boolean }): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for k, v in pairs(src) do
+		if v == true then
+			out[k] = true
+		end
+	end
+	return out
+end
+
+local function cloneNumMap(src: { [string]: number }): { [string]: number }
+	return table.clone(src)
+end
+
+local function cloneStringList(src: { string }): { string }
+	return table.clone(src)
+end
 
 local function getCurrentUtcDay(): number
 	return math.floor(os.time() / 86400)
@@ -245,7 +265,7 @@ function DataManager.SavePlayer(player: Player): boolean
 		return true
 	end
 	if not prof.LoadedFromStore then
-		warn("[DataManager] Bo qua SetAsync cho " .. player.Name .. " vi GetAsync chua thanh cong.")
+		warn("[DataManager] Bo qua UpdateAsync cho " .. player.Name .. " vi GetAsync chua thanh cong.")
 		return false
 	end
 
@@ -262,23 +282,161 @@ function DataManager.SavePlayer(player: Player): boolean
 		HasJetpackPass = prof.HasJetpackPass,
 		HasGoldenVIP = prof.HasGoldenVIP,
 		HasHeavyHelmet = prof.HasHeavyHelmet,
-		UnlockedRopeSkins = prof.UnlockedRopeSkins,
+		UnlockedRopeSkins = cloneBoolMap(prof.UnlockedRopeSkins),
 		EquippedRopeSkin = prof.EquippedRopeSkin,
-		RedeemedCodes = prof.RedeemedCodes,
-		LoggedOnboardingSteps = prof.LoggedOnboardingSteps,
+		RedeemedCodes = cloneBoolMap(prof.RedeemedCodes),
+		LoggedOnboardingSteps = cloneBoolMap(prof.LoggedOnboardingSteps),
 		DailyQuestDay = prof.DailyQuestDay,
-		DailyQuestProgress = prof.DailyQuestProgress,
-		DailyQuestClaimed = prof.DailyQuestClaimed,
+		DailyQuestProgress = cloneNumMap(prof.DailyQuestProgress),
+		DailyQuestClaimed = cloneBoolMap(prof.DailyQuestClaimed),
 		LoginStreak = prof.LoginStreak,
 		LastLoginClaimDay = prof.LastLoginClaimDay,
 		RescuesCompleted = prof.RescuesCompleted,
-		UnlockedAchievements = prof.UnlockedAchievements,
-		ProcessedReceipts = prof.ProcessedReceipts,
+		UnlockedAchievements = cloneBoolMap(prof.UnlockedAchievements),
+		ProcessedReceipts = cloneStringList(prof.ProcessedReceipts),
 	}
 
 	for _ = 1, 3 do
 		local ok = pcall(function()
-			storeRef:SetAsync(key, payload)
+			storeRef:UpdateAsync(key, function(oldRaw: any): any
+				local merged = {
+					DeliveryCoins = payload.DeliveryCoins,
+					DeliveriesCompleted = payload.DeliveriesCompleted,
+					BestMeters = payload.BestMeters,
+					BestRunSeconds = payload.BestRunSeconds,
+					TrollCharges = payload.TrollCharges,
+					HasMagnetGloves = payload.HasMagnetGloves,
+					HasSpikedBoots = payload.HasSpikedBoots,
+					HasJetpackPass = payload.HasJetpackPass,
+					HasGoldenVIP = payload.HasGoldenVIP,
+					HasHeavyHelmet = payload.HasHeavyHelmet,
+					UnlockedRopeSkins = cloneBoolMap(payload.UnlockedRopeSkins),
+					EquippedRopeSkin = payload.EquippedRopeSkin,
+					RedeemedCodes = cloneBoolMap(payload.RedeemedCodes),
+					LoggedOnboardingSteps = cloneBoolMap(payload.LoggedOnboardingSteps),
+					DailyQuestDay = payload.DailyQuestDay,
+					DailyQuestProgress = cloneNumMap(payload.DailyQuestProgress),
+					DailyQuestClaimed = cloneBoolMap(payload.DailyQuestClaimed),
+					LoginStreak = payload.LoginStreak,
+					LastLoginClaimDay = payload.LastLoginClaimDay,
+					RescuesCompleted = payload.RescuesCompleted,
+					UnlockedAchievements = cloneBoolMap(payload.UnlockedAchievements),
+					ProcessedReceipts = cloneStringList(payload.ProcessedReceipts),
+				}
+
+				if type(oldRaw) == "table" then
+					merged.DeliveriesCompleted = math.max(
+						merged.DeliveriesCompleted,
+						math.max(0, math.floor(tonumber(oldRaw.DeliveriesCompleted) or 0))
+					)
+					merged.BestMeters = math.max(
+						merged.BestMeters,
+						math.max(0, math.floor(tonumber(oldRaw.BestMeters) or 0))
+					)
+					merged.RescuesCompleted = math.max(
+						merged.RescuesCompleted,
+						math.max(0, math.floor(tonumber(oldRaw.RescuesCompleted) or 0))
+					)
+
+					local oldBestRun = tonumber(oldRaw.BestRunSeconds) or 0
+					if oldBestRun >= 15 and (merged.BestRunSeconds <= 0 or oldBestRun < merged.BestRunSeconds) then
+						merged.BestRunSeconds = math.floor(oldBestRun * 10 + 0.5) / 10
+					end
+
+					merged.HasMagnetGloves = merged.HasMagnetGloves or oldRaw.HasMagnetGloves == true
+					merged.HasSpikedBoots = merged.HasSpikedBoots or oldRaw.HasSpikedBoots == true
+					merged.HasJetpackPass = merged.HasJetpackPass or oldRaw.HasJetpackPass == true
+					merged.HasGoldenVIP = merged.HasGoldenVIP or oldRaw.HasGoldenVIP == true
+					merged.HasHeavyHelmet = merged.HasHeavyHelmet or oldRaw.HasHeavyHelmet == true
+
+					if type(oldRaw.UnlockedRopeSkins) == "table" then
+						for skinId, owned in pairs(oldRaw.UnlockedRopeSkins) do
+							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
+								merged.UnlockedRopeSkins[skinId] = true
+							end
+						end
+					end
+					if type(oldRaw.RedeemedCodes) == "table" then
+						for codeKey, redeemed in pairs(oldRaw.RedeemedCodes) do
+							if type(codeKey) == "string" and redeemed == true then
+								merged.RedeemedCodes[codeKey] = true
+							end
+						end
+					end
+					if type(oldRaw.LoggedOnboardingSteps) == "table" then
+						for stepKey, logged in pairs(oldRaw.LoggedOnboardingSteps) do
+							if type(stepKey) == "string" and logged == true then
+								merged.LoggedOnboardingSteps[stepKey] = true
+							end
+						end
+					end
+					if type(oldRaw.UnlockedAchievements) == "table" then
+						for achId, unlocked in pairs(oldRaw.UnlockedAchievements) do
+							if type(achId) == "string" and unlocked == true and GameConfig.ACHIEVEMENTS[achId] ~= nil then
+								merged.UnlockedAchievements[achId] = true
+							end
+						end
+					end
+
+					local oldQuestDay = math.max(0, math.floor(tonumber(oldRaw.DailyQuestDay) or 0))
+					if oldQuestDay == merged.DailyQuestDay then
+						if type(oldRaw.DailyQuestProgress) == "table" then
+							for qId, val in pairs(oldRaw.DailyQuestProgress) do
+								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil then
+									local oldNum = math.min(
+										GameConfig.DAILY_QUESTS[qId].Target,
+										math.max(0, math.floor(tonumber(val) or 0))
+									)
+									local curNum = merged.DailyQuestProgress[qId] or 0
+									if oldNum > curNum then
+										merged.DailyQuestProgress[qId] = oldNum
+									end
+								end
+							end
+						end
+						if type(oldRaw.DailyQuestClaimed) == "table" then
+							for qId, claimed in pairs(oldRaw.DailyQuestClaimed) do
+								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil and claimed == true then
+									merged.DailyQuestClaimed[qId] = true
+								end
+							end
+						end
+					end
+
+					local oldLoginDay = math.max(0, math.floor(tonumber(oldRaw.LastLoginClaimDay) or 0))
+					if oldLoginDay > merged.LastLoginClaimDay then
+						merged.LastLoginClaimDay = oldLoginDay
+						merged.LoginStreak = math.clamp(
+							math.floor(tonumber(oldRaw.LoginStreak) or merged.LoginStreak),
+							0,
+							#GameConfig.DAILY_LOGIN_REWARDS
+						)
+					end
+
+					if type(oldRaw.ProcessedReceipts) == "table" then
+						local combined: { string } = {}
+						local seen: { [string]: boolean } = {}
+						for _, rId in ipairs(oldRaw.ProcessedReceipts) do
+							if type(rId) == "string" and not seen[rId] then
+								seen[rId] = true
+								table.insert(combined, rId)
+							end
+						end
+						for _, rId in ipairs(merged.ProcessedReceipts) do
+							if not seen[rId] then
+								seen[rId] = true
+								table.insert(combined, rId)
+							end
+						end
+						while #combined > MAX_SAVED_RECEIPTS do
+							table.remove(combined, 1)
+						end
+						merged.ProcessedReceipts = combined
+					end
+				end
+
+				return merged
+			end)
 		end)
 		if ok then
 			return true
@@ -286,6 +444,26 @@ function DataManager.SavePlayer(player: Player): boolean
 		task.wait(0.4)
 	end
 	return false
+end
+
+-- Lưu nền bất đồng bộ + gom nhiều yêu cầu liên tiếp của cùng 1 người chơi để không chặn Heartbeat / UI Banner
+function DataManager.RequestSave(player: Player)
+	if not profiles[player] or not store then
+		return
+	end
+	if savingInFlight[player] then
+		pendingSave[player] = true
+		return
+	end
+	savingInFlight[player] = true
+	task.spawn(function()
+		repeat
+			pendingSave[player] = nil
+			DataManager.SavePlayer(player)
+		until not pendingSave[player] or not profiles[player]
+		savingInFlight[player] = nil
+		pendingSave[player] = nil
+	end)
 end
 
 function DataManager.GetProfile(player: Player): CarrierProfile?
@@ -506,8 +684,11 @@ function DataManager.MarkReceiptProcessed(player: Player, purchaseId: string)
 end
 
 function DataManager.CleanupPlayer(player: Player)
+	pendingSave[player] = nil
 	DataManager.SavePlayer(player)
 	profiles[player] = nil
+	savingInFlight[player] = nil
+	pendingSave[player] = nil
 end
 
 function DataManager.Init()

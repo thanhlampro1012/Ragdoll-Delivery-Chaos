@@ -215,7 +215,7 @@ function MonetizationService.Init()
 		end
 
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			"Đã trang bị thành công: " .. spec.DisplayName,
@@ -252,7 +252,7 @@ function MonetizationService.Init()
 			prof.EquippedRopeSkin = skinId
 			CargoAndRopeService.RefreshPlayerRopeSkin(player)
 			MonetizationService.SyncPerks(player)
-			DataManager.SavePlayer(player)
+			DataManager.RequestSave(player)
 			RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 				player,
 				"Đã trang bị hiệu ứng dây: " .. spec.DisplayName .. "!",
@@ -274,7 +274,7 @@ function MonetizationService.Init()
 		prof.EquippedRopeSkin = skinId
 		CargoAndRopeService.RefreshPlayerRopeSkin(player)
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			"Mở khóa & trang bị thành công: " .. spec.DisplayName .. "!",
@@ -330,7 +330,7 @@ function MonetizationService.Init()
 		end
 
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,
 			"NHẬP MÃ [" .. code .. "] THÀNH CÔNG! Nhận ngay " .. spec.Description .. "!",
@@ -361,7 +361,7 @@ function MonetizationService.Init()
 			end
 
 			MonetizationService.SyncPerks(player)
-			DataManager.SavePlayer(player)
+			DataManager.RequestSave(player)
 			local bonusTroll = if rewardSpec.TrollCharges > 0
 				then string.format(" + %d Lượt Đẩy Bạn [G]", rewardSpec.TrollCharges)
 				else ""
@@ -400,7 +400,7 @@ function MonetizationService.Init()
 		prof.DailyQuestClaimed[questId] = true
 		DataManager.AddCoins(player, spec.RewardCoins, true, "DailyQuest_" .. questId)
 		MonetizationService.SyncPerks(player)
-		DataManager.SavePlayer(player)
+		DataManager.RequestSave(player)
 
 		RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 			player,

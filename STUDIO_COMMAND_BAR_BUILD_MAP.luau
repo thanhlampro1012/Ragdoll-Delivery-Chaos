@@ -11,7 +11,8 @@ if builderModule and builderModule:IsA("ModuleScript") then
 	freshClone.Parent = builderModule.Parent
 	local ok, err = pcall(function()
 		local CourseBuilder = require(freshClone) :: any
-		CourseBuilder.BuildCourse()
+		-- Truyền true để xóa map cũ (nếu có) và dựng lại phiên bản đường đèo mới nhất; đổi thành false nếu muốn giữ nguyên trang trí tự chỉnh
+		CourseBuilder.BuildCourse(true)
 	end)
 	freshClone:Destroy()
 	if ok then

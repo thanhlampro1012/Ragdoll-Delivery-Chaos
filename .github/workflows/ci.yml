@@ -1,0 +1,25 @@
+name: Verify Ragdoll Delivery Chaos
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify Luau modules, RemoteEvents & Roblox XML sync
+        run: python tools/verify_project.py
+
+      - name: Run physics, economy, memory & Mobile HUD invariants
+        run: python tools/test_invariants.py

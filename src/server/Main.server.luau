@@ -19,6 +19,7 @@ local HazardDirector = require(ServerFolder:WaitForChild("HazardDirector"))
 local MonetizationService = require(ServerFolder:WaitForChild("MonetizationService"))
 
 -- 1. Khởi tạo Bản đồ 500M, Dịch vụ & Kiện Hàng đầu tiên
+Players.RespawnTime = 2.5
 RemotesInit.GetFolder()
 local courseFolder = CourseBuilder.BuildCourse()
 DataManager.Init()
@@ -330,7 +331,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 			DataManager.MarkOnboardingStep(plr, 4) -- Bước 4: CompletedFirst500M
 			RagdollManager.RefreshCarrierBadge(plr)
 			MonetizationService.SyncPerks(plr)
-			DataManager.SavePlayer(plr)
+			DataManager.RequestSave(plr)
 
 			summaryEvent:FireClient(plr, {
 				Action = "Show",

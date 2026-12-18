@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
+local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -91,13 +92,27 @@ topStroke.Parent = topBar
 
 local headerLbl = Instance.new("TextLabel")
 headerLbl.Position = UDim2.fromOffset(12, 5)
-headerLbl.Size = UDim2.new(1, -62, 0, 25)
+headerLbl.Size = UDim2.new(1, -88, 0, 25)
 headerLbl.BackgroundTransparency = 1
 headerLbl.Font = Enum.Font.GothamBold
 headerLbl.TextColor3 = Color3.fromRGB(255, 225, 105)
 headerLbl.Text = "ĐỘ CAO: 0 / 500M  |  Chặng 1: Cầu Treo Gió Tạt"
 headerLbl.Parent = topBar
 clampAutoText(headerLbl, 10, 14)
+
+-- Nút [?] mở lại Thẻ Hướng Dẫn Nhanh 3 Bước bất cứ lúc nào (cách headerLbl 6px và nút LOA 4px)
+local btnQuickGuide = Instance.new("TextButton")
+btnQuickGuide.Name = "QuickGuideBtn"
+btnQuickGuide.AnchorPoint = Vector2.new(1, 0)
+btnQuickGuide.Position = UDim2.new(1, -48, 0, 6)
+btnQuickGuide.Size = UDim2.fromOffset(22, 22)
+btnQuickGuide.BackgroundColor3 = Color3.fromRGB(48, 76, 128)
+btnQuickGuide.Font = Enum.Font.GothamBlack
+btnQuickGuide.TextSize = 11
+btnQuickGuide.TextColor3 = Color3.fromRGB(225, 242, 255)
+btnQuickGuide.Text = "?"
+btnQuickGuide.Parent = topBar
+addCorner(btnQuickGuide, 6)
 
 -- Nút Tắt / Mở Âm Thanh (SFX) gọn ở góc phải TopBar (dùng chữ ASCII/VN sạch, tránh ô vuông thiếu glyph trên Android)
 local btnMuteSfx = Instance.new("TextButton")
@@ -118,7 +133,34 @@ type MutedSoundEntry = {
 	Conn: RBXScriptConnection,
 }
 local isSfxMuted = false
+local isStormAmbient = false
 local mutedSounds: { [Sound]: MutedSoundEntry } = {}
+
+-- Âm thanh gió núi nền dịu nhẹ (2D trong SoundService, tự tăng lực trong Đèo Bão Tố và tắt hoàn toàn theo nút LOA / TẮT!)
+local existingAmbientWind = SoundService:FindFirstChild("AmbientMountainWind")
+if existingAmbientWind then
+	existingAmbientWind:Destroy()
+end
+local ambientWindSound = Instance.new("Sound")
+ambientWindSound.Name = "AmbientMountainWind"
+ambientWindSound.SoundId = GameConfig.SOUNDS.WindGust
+ambientWindSound.Looped = true
+ambientWindSound.PlaybackSpeed = 0.55
+ambientWindSound.Volume = 0.055
+ambientWindSound.Parent = SoundService
+ambientWindSound:Play()
+
+local function refreshAmbientWind()
+	if isSfxMuted then
+		ambientWindSound.Volume = 0
+	elseif isStormAmbient then
+		ambientWindSound.Volume = 0.125
+		ambientWindSound.PlaybackSpeed = 0.82
+	else
+		ambientWindSound.Volume = 0.055
+		ambientWindSound.PlaybackSpeed = 0.55
+	end
+end
 
 local function muteSingleSound(snd: Sound)
 	if mutedSounds[snd] then
@@ -165,6 +207,7 @@ btnMuteSfx.Activated:Connect(function()
 		end
 		table.clear(mutedSounds)
 	end
+	refreshAmbientWind()
 end)
 
 local crateIntegrityLbl = Instance.new("TextLabel")
@@ -1121,10 +1164,129 @@ local statBestMetersVal = makeStatTile(2, "KỶ LỤC MÉT", "0M", Color3.fromRG
 local statBestRunVal = makeStatTile(3, "SPEEDRUN PB", "—", Color3.fromRGB(255, 222, 85))
 local statRescuesVal = makeStatTile(4, "CỨU ĐỒNG ĐỘI", "0", Color3.fromRGB(95, 245, 225))
 
+-- 4D. Thẻ Hướng Dẫn Tân Thủ 1 Lần (3 bước cực gọn cho người mới, 1 chạm đóng & tự ẩn ngay khi móc dây!)
+local onboardingCard = Instance.new("Frame")
+onboardingCard.Name = "OnboardingQuickStartCard"
+onboardingCard.AnchorPoint = Vector2.new(0.5, 0.5)
+onboardingCard.Position = UDim2.fromScale(0.5, 0.48)
+onboardingCard.Size = UDim2.fromOffset(420, 258)
+onboardingCard.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+onboardingCard.BackgroundTransparency = 0.04
+onboardingCard.Visible = false
+onboardingCard.ZIndex = 12
+onboardingCard.Parent = gui
+addCorner(onboardingCard, 14)
+
+local onboardingStroke = Instance.new("UIStroke")
+onboardingStroke.Color = Color3.fromRGB(255, 210, 75)
+onboardingStroke.Thickness = 2
+onboardingStroke.Parent = onboardingCard
+
+local onboardingTitle = Instance.new("TextLabel")
+onboardingTitle.Position = UDim2.fromOffset(14, 10)
+onboardingTitle.Size = UDim2.new(1, -28, 0, 24)
+onboardingTitle.BackgroundTransparency = 1
+onboardingTitle.Font = Enum.Font.GothamBlack
+onboardingTitle.TextColor3 = Color3.fromRGB(255, 225, 95)
+onboardingTitle.Text = "HƯỚNG DẪN SHIPPER TÂN THỦ (3 BƯỚC)"
+onboardingTitle.ZIndex = 13
+onboardingTitle.Parent = onboardingCard
+clampAutoText(onboardingTitle, 11, 15)
+
+local onboardingSub = Instance.new("TextLabel")
+onboardingSub.Position = UDim2.fromOffset(14, 33)
+onboardingSub.Size = UDim2.new(1, -28, 0, 18)
+onboardingSub.BackgroundTransparency = 1
+onboardingSub.Font = Enum.Font.GothamMedium
+onboardingSub.TextColor3 = Color3.fromRGB(175, 205, 235)
+onboardingSub.Text = "Phối hợp kéo Kiện Hàng lên Đỉnh Đèo 500M để nhận Xu Giao Hàng!"
+onboardingSub.ZIndex = 13
+onboardingSub.Parent = onboardingCard
+clampAutoText(onboardingSub, 9, 12)
+
+local function addGuideStepRow(idx: number, badgeText: string, badgeCol: Color3, bodyText: string)
+	local row = Instance.new("Frame")
+	row.Position = UDim2.fromOffset(14, 58 + (idx - 1) * 48)
+	row.Size = UDim2.new(1, -28, 0, 42)
+	row.BackgroundColor3 = Color3.fromRGB(28, 36, 52)
+	row.ZIndex = 13
+	row.Parent = onboardingCard
+	addCorner(row, 9)
+
+	local badge = Instance.new("TextLabel")
+	badge.Position = UDim2.fromOffset(6, 7)
+	badge.Size = UDim2.fromOffset(88, 28)
+	badge.BackgroundColor3 = badgeCol
+	badge.Font = Enum.Font.GothamBlack
+	badge.TextColor3 = Color3.fromRGB(18, 22, 30)
+	badge.Text = badgeText
+	badge.ZIndex = 14
+	badge.Parent = row
+	addCorner(badge, 7)
+	clampAutoText(badge, 8, 11)
+
+	local body = Instance.new("TextLabel")
+	body.Position = UDim2.fromOffset(102, 4)
+	body.Size = UDim2.new(1, -108, 1, -8)
+	body.BackgroundTransparency = 1
+	body.Font = Enum.Font.GothamMedium
+	body.TextColor3 = Color3.fromRGB(235, 242, 255)
+	body.TextWrapped = true
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.Text = bodyText
+	body.ZIndex = 14
+	body.Parent = row
+	clampAutoText(body, 9, 11)
+end
+
+addGuideStepRow(
+	1,
+	"1. MÓC DÂY [R]",
+	Color3.fromRGB(85, 225, 255),
+	"Lại gần Kiện Hàng tại Trạm 0M, bấm [R] để móc dây kéo cùng đội (+25% Xu mỗi thành viên!)."
+)
+addGuideStepRow(
+	2,
+	"2. VƯỢT 500M",
+	Color3.fromRGB(255, 210, 75),
+	"Canh mũi tên Gió Đèo, né Búa/Cầu Kính/Đá Lăn & lưu trạm Checkpoint mỗi 100M."
+)
+addGuideStepRow(
+	3,
+	"3. CỨU NGUY [Q]",
+	Color3.fromRGB(95, 245, 175),
+	"Chạm đồng đội sắp rơi vực để Quăng Dây Cứu (+15 Xu) hoặc dùng [Q] Balô Phản Lực!"
+)
+
+local btnStartGuide = Instance.new("TextButton")
+btnStartGuide.Name = "DismissOnboardingBtn"
+btnStartGuide.AnchorPoint = Vector2.new(0.5, 1)
+btnStartGuide.Position = UDim2.new(0.5, 0, 1, -10)
+btnStartGuide.Size = UDim2.new(1, -28, 0, 38)
+btnStartGuide.BackgroundColor3 = Color3.fromRGB(40, 180, 102)
+btnStartGuide.Font = Enum.Font.GothamBlack
+btnStartGuide.TextColor3 = Color3.fromRGB(245, 255, 248)
+btnStartGuide.Text = "BẮT ĐẦU KHIÊNG NGAY!"
+btnStartGuide.ZIndex = 13
+btnStartGuide.Parent = onboardingCard
+addCorner(btnStartGuide, 10)
+clampAutoText(btnStartGuide, 11, 14)
+
+local onboardingGuideAutoShown = false
+local onboardingGuideDismissed = false
+
+local function dismissOnboardingGuide()
+	onboardingGuideDismissed = true
+	onboardingCard.Visible = false
+end
+
+btnStartGuide.Activated:Connect(dismissOnboardingGuide)
+
 -- 5. Nút bấm & Phím tắt PC
 local actionRemote = RemotesInit.GetEvent("CarrierActionRequest")
 
 btnRope.Activated:Connect(function()
+	dismissOnboardingGuide()
 	actionRemote:FireServer("ToggleRope")
 end)
 btnJetpack.Activated:Connect(function()
@@ -1142,6 +1304,7 @@ local function toggleShopModal()
 	if nextVisible then
 		questModal.Visible = false
 		summaryCard.Visible = false
+		dismissOnboardingGuide()
 	end
 end
 
@@ -1152,8 +1315,23 @@ local function toggleQuestModal()
 		codeBox:ReleaseFocus()
 		shopModal.Visible = false
 		summaryCard.Visible = false
+		dismissOnboardingGuide()
 	end
 end
+
+btnQuickGuide.Activated:Connect(function()
+	onboardingGuideAutoShown = true
+	local nextVisible = not onboardingCard.Visible
+	onboardingCard.Visible = nextVisible
+	if nextVisible then
+		codeBox:ReleaseFocus()
+		shopModal.Visible = false
+		questModal.Visible = false
+		summaryCard.Visible = false
+	else
+		onboardingGuideDismissed = true
+	end
+end)
 
 btnShop.Activated:Connect(toggleShopModal)
 btnQuests.Activated:Connect(toggleQuestModal)
@@ -1210,6 +1388,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.R then
+		dismissOnboardingGuide()
 		actionRemote:FireServer("ToggleRope")
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		actionRemote:FireServer("JetpackSave")
@@ -1225,6 +1404,27 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
 		toggleShopModal()
 	elseif input.KeyCode == Enum.KeyCode.M then
 		toggleQuestModal()
+	elseif input.KeyCode == Enum.KeyCode.H then
+		onboardingGuideAutoShown = true
+		local nextVisible = not onboardingCard.Visible
+		onboardingCard.Visible = nextVisible
+		if nextVisible then
+			codeBox:ReleaseFocus()
+			shopModal.Visible = false
+			questModal.Visible = false
+			summaryCard.Visible = false
+		else
+			onboardingGuideDismissed = true
+		end
+	elseif input.KeyCode == Enum.KeyCode.Escape then
+		if onboardingCard.Visible then
+			dismissOnboardingGuide()
+		elseif shopModal.Visible then
+			codeBox:ReleaseFocus()
+			shopModal.Visible = false
+		elseif questModal.Visible then
+			questModal.Visible = false
+		end
 	end
 end)
 
@@ -1421,10 +1621,29 @@ RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { 
 	statBestMetersVal.Text = string.format("%dM", bestMetersDone)
 	statBestRunVal.Text = if bestRunSec > 0 then formatRunClock(bestRunSec, true) else "—"
 	statRescuesVal.Text = tostring(rescuesDone)
+
+	-- Chỉ tự mở Thẻ Hướng Dẫn 1 lần cho người chơi mới tinh (chưa hoàn thành chuyến nào & chưa móc dây)
+	if not onboardingGuideAutoShown and not onboardingGuideDismissed then
+		onboardingGuideAutoShown = true
+		if
+			deliveriesDone == 0
+			and bestMetersDone < 100
+			and localPlayer:GetAttribute("IsTethered") ~= true
+			and not shopModal.Visible
+			and not questModal.Visible
+			and not summaryCard.Visible
+		then
+			onboardingCard.Visible = true
+		end
+	end
 end)
 
 RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
 	local isStorm = snap.IsStormMode == true
+	if isStorm ~= isStormAmbient then
+		isStormAmbient = isStorm
+		refreshAmbientWind()
+	end
 	local modePrefix = if isStorm then "[BÃO TỐ x1.5] " else ""
 	local runSec = tonumber(snap.RunSeconds) or 0
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
@@ -1654,6 +1873,7 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 	codeBox:ReleaseFocus()
 	shopModal.Visible = false
 	questModal.Visible = false
+	dismissOnboardingGuide()
 	summaryCard.Visible = true
 
 	local startClock = os.clock()

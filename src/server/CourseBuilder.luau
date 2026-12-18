@@ -604,6 +604,159 @@ function CourseBuilder.SetupLighting()
 	atmo.Color = Color3.fromRGB(195, 215, 245)
 	atmo.Decay = Color3.fromRGB(130, 150, 185)
 	atmo.Parent = Lighting
+
+	local sunRays = (Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?) or Instance.new("SunRaysEffect")
+	sunRays.Name = "MountainSunRays"
+	sunRays.Intensity = 0.085
+	sunRays.Spread = 0.65
+	sunRays.Parent = Lighting
+
+	local bloom = (Lighting:FindFirstChild("MountainBloom") :: BloomEffect?) or Instance.new("BloomEffect")
+	bloom.Name = "MountainBloom"
+	bloom.Intensity = 0.22
+	bloom.Size = 18
+	bloom.Threshold = 1.55
+	bloom.Parent = Lighting
+
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local clouds = (terrain:FindFirstChild("MountainValleyClouds") :: Clouds?) or Instance.new("Clouds")
+		clouds.Name = "MountainValleyClouds"
+		clouds.Cover = 0.54
+		clouds.Density = 0.46
+		clouds.Color = Color3.fromRGB(255, 240, 222)
+		clouds.Parent = terrain
+	end
+end
+
+-- Dựng dãy núi đá Low-Poly & biển mây dưới vực (CanCollide=false, CastShadow=false, cách mép đường >= 40 studs -> 0 ảnh hưởng vật lý & giữ 60 FPS Mobile!)
+local function buildMountainScenery(sceneryFolder: Folder)
+	local function addWedge(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+		local w = Instance.new("WedgePart")
+		w.Name = name
+		w.Size = size
+		w.CFrame = cf
+		w.Color = color
+		w.Material = material
+		w.Anchored = true
+		w.CanCollide = false
+		w.CanQuery = false
+		w.CanTouch = false
+		w.CastShadow = false
+		w.TopSurface = Enum.SurfaceType.Smooth
+		w.BottomSurface = Enum.SurfaceType.Smooth
+		w.Parent = sceneryFolder
+	end
+
+	for sliceIdx = 1, 12 do
+		local zPos = 90 - (sliceIdx - 1) * 150
+		local isSnowZone = zPos <= -560
+		local isSummitZone = zPos <= -1180
+
+		local rockColor = if isSummitZone
+			then Color3.fromRGB(76, 86, 114)
+			elseif isSnowZone then Color3.fromRGB(92, 106, 128)
+			else Color3.fromRGB(118, 96, 86)
+		local capColor = if isSnowZone
+			then Color3.fromRGB(238, 246, 255)
+			else Color3.fromRGB(142, 118, 98)
+		local capMaterial = if isSnowZone then Enum.Material.Snow else Enum.Material.Slate
+
+		for _, side in ipairs({ -1, 1 }) do
+			local sideSeed = if side > 0 then 11 else 5
+			local distX = 86 + ((sliceIdx * 17 + sideSeed) % 30) -- 86..115 studs từ tâm đường
+			local widthX = 34 + ((sliceIdx * 13 + sideSeed) % 16) -- 34..49 studs -> mép trong luôn >= 61 studs (rất xa mặt cầu +-17)
+			local depthZ = 56 + ((sliceIdx * 19 + sideSeed) % 28)
+			local heightY = 110 + ((sliceIdx * 29 + sideSeed) % 72)
+			local baseBottomY = -125
+			local centerY = baseBottomY + heightY * 0.5
+			local yaw = if side < 0 then math.rad(90) else math.rad(-90)
+
+			local peakTag = string.format("MountainPeak_%d_%s", sliceIdx, if side < 0 then "L" else "R")
+			addWedge(
+				peakTag,
+				Vector3.new(depthZ, heightY, widthX),
+				CFrame.new(side * distX, centerY, zPos) * CFrame.Angles(0, yaw, 0),
+				rockColor,
+				Enum.Material.Slate
+			)
+
+			local capH = math.floor(heightY * 0.32)
+			local capW = math.floor(widthX * 0.62)
+			local capD = math.floor(depthZ * 0.66)
+			local topY = baseBottomY + heightY
+			addWedge(
+				peakTag .. "_Cap",
+				Vector3.new(capD, capH, capW),
+				CFrame.new(side * (distX + 4), topY + capH * 0.34, zPos) * CFrame.Angles(0, yaw, 0),
+				capColor,
+				capMaterial
+			)
+		end
+	end
+
+	-- 3 Đỉnh núi biểu tượng phía sau vạch đích 500M (Z <= -1635, tạo khung hình đỉnh đèo hoành tráng từ ngay Trạm 0M!)
+	addWedge(
+		"SummitHeroPeak_L",
+		Vector3.new(90, 210, 74),
+		CFrame.new(-74, -22, -1635) * CFrame.Angles(0, math.rad(130), 0),
+		Color3.fromRGB(72, 82, 112),
+		Enum.Material.Slate
+	)
+	addWedge(
+		"SummitHeroPeak_L_Cap",
+		Vector3.new(54, 68, 44),
+		CFrame.new(-76, 108, -1635) * CFrame.Angles(0, math.rad(130), 0),
+		Color3.fromRGB(246, 244, 252),
+		Enum.Material.Snow
+	)
+	addWedge(
+		"SummitHeroPeak_R",
+		Vector3.new(92, 225, 76),
+		CFrame.new(74, -18, -1645) * CFrame.Angles(0, math.rad(-130), 0),
+		Color3.fromRGB(70, 80, 110),
+		Enum.Material.Slate
+	)
+	addWedge(
+		"SummitHeroPeak_R_Cap",
+		Vector3.new(56, 74, 46),
+		CFrame.new(76, 118, -1645) * CFrame.Angles(0, math.rad(-130), 0),
+		Color3.fromRGB(246, 244, 252),
+		Enum.Material.Snow
+	)
+	addWedge(
+		"SummitHeroPeak_Center",
+		Vector3.new(130, 270, 105),
+		CFrame.new(0, 6, -1740) * CFrame.Angles(0, math.pi, 0),
+		Color3.fromRGB(64, 74, 106),
+		Enum.Material.Slate
+	)
+	addWedge(
+		"SummitHeroPeak_Center_Cap",
+		Vector3.new(82, 92, 66),
+		CFrame.new(0, 168, -1742) * CFrame.Angles(0, math.pi, 0),
+		Color3.fromRGB(252, 246, 240),
+		Enum.Material.Snow
+	)
+
+	-- Lớp biển mây mù nhẹ sâu dưới đáy vực (Y = -68, dưới FallVoidY = -36 nên không ảnh hưởng rơi vực)
+	for cloudIdx = 1, 8 do
+		local cz = 60 - (cloudIdx - 1) * 230
+		makePart({
+			Name = "ValleyMistDeck_" .. tostring(cloudIdx),
+			Size = Vector3.new(340, 4, 210),
+			Position = Vector3.new(0, -68 - (cloudIdx % 2) * 5, cz),
+			Color = Color3.fromRGB(235, 240, 252),
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.42,
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = sceneryFolder,
+		})
+	end
 end
 
 -- Dựng Trụ Bật / Tắt Chế Độ Đèo Bão Tố (Hardcore x1.5 Xu) tại mép trái sân xuất phát (X = -15, Z = 8)
@@ -744,6 +897,10 @@ end
 
 function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolean)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local sunRays = Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?
+	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	local clouds = if terrain then terrain:FindFirstChild("MountainValleyClouds") :: Clouds? else nil
 	if enabled then
 		Lighting.ClockTime = 19.2
 		Lighting.Brightness = 1.65
@@ -753,6 +910,19 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 			atmo.Density = 0.42
 			atmo.Color = Color3.fromRGB(165, 130, 225)
 			atmo.Decay = Color3.fromRGB(95, 70, 140)
+		end
+		if sunRays then
+			sunRays.Intensity = 0.025
+		end
+		if bloom then
+			bloom.Intensity = 0.36
+			bloom.Size = 22
+			bloom.Threshold = 1.35
+		end
+		if clouds then
+			clouds.Cover = 0.84
+			clouds.Density = 0.78
+			clouds.Color = Color3.fromRGB(142, 120, 178)
 		end
 	else
 		CourseBuilder.SetupLighting()
@@ -829,10 +999,14 @@ function CourseBuilder.SyncUnlockedCheckpoints(courseFolder: Folder, unlockedMax
 	end
 end
 
-function CourseBuilder.BuildCourse(): Folder
+function CourseBuilder.BuildCourse(forceRebuild: boolean?): Folder
 	CourseBuilder.SetupLighting()
 
 	local existing = Workspace:FindFirstChild("DeliveryCourse") :: Folder?
+	if existing and forceRebuild == true then
+		existing:Destroy()
+		existing = nil
+	end
 	if existing then
 		-- Tương thích ngược cho map tự bung trong Studio: chỉ bổ sung các trụ/thư mục mới nếu thiếu, không ghi đè trang trí sẵn
 		local existingStatic = existing:FindFirstChild("TrackSegments") :: Folder?
@@ -862,6 +1036,12 @@ function CourseBuilder.BuildCourse(): Folder
 			local gb = Instance.new("Folder")
 			gb.Name = "GlassBridgeTiles"
 			gb.Parent = existing
+		end
+		if not existing:FindFirstChild("MountainScenery") then
+			local ms = Instance.new("Folder")
+			ms.Name = "MountainScenery"
+			ms.Parent = existing
+			buildMountainScenery(ms)
 		end
 		return existing
 	end
@@ -893,6 +1073,10 @@ function CourseBuilder.BuildCourse(): Folder
 	local glassBridgeFolder = Instance.new("Folder")
 	glassBridgeFolder.Name = "GlassBridgeTiles"
 	glassBridgeFolder.Parent = course
+
+	local sceneryFolder = Instance.new("Folder")
+	sceneryFolder.Name = "MountainScenery"
+	sceneryFolder.Parent = course
 
 	-- 0. Sân Trạm Giao Nhận Xuất Phát (mặt trên Y = +0.03 tránh Z-fighting tại mối nối Cầu Treo!)
 	makePart({
@@ -1130,6 +1314,7 @@ function CourseBuilder.BuildCourse(): Folder
 	end
 
 	buildBouncePads(bouncePadsFolder)
+	buildMountainScenery(sceneryFolder)
 
 	return course
 end
