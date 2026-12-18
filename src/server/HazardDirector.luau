@@ -301,7 +301,8 @@ local function stepGlassBridgeTiles(now: number, crate: BasePart?)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local c = plr.Character
 		local r = if c then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-		if r and r.Position.Z < -750 and r.Position.Z > -892 and r.Position.Y > -3.5 and r.Position.Y < 6.0 then
+		local hum = if c then c:FindFirstChildOfClass("Humanoid") else nil
+		if r and hum and hum.Health > 0 and r.Position.Z < -750 and r.Position.Z > -892 and r.Position.Y > -3.5 and r.Position.Y < 6.0 then
 			table.insert(activePositions, r.Position)
 		end
 	end

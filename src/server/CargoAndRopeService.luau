@@ -1116,8 +1116,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 		end
 	end
 
-	-- 2. Kiểm tra người chơi rơi vực -> đưa an toàn về cạnh Checkpoint hiện tại
-	local safeFallback = getCheckpointSpawnPos(currentCheckpointIdx)
+	-- 2. Kiểm tra người chơi rơi vực -> đưa an toàn về cạnh Checkpoint hiện tại (hoặc đảo Đích 500M trong lúc ăn mừng!)
+	local safeFallback = if deliveryFinished
+		then Vector3.new(0, 3, -GameConfig.TARGET_DISTANCE_M * GameConfig.STUDS_PER_METER)
+		else getCheckpointSpawnPos(currentCheckpointIdx)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local c = plr.Character
 		local r = if c then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil

@@ -1894,8 +1894,10 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 		end
 	end
 
-	-- 2. Kiểm tra người chơi rơi vực -> đưa an toàn về cạnh Checkpoint hiện tại
-	local safeFallback = getCheckpointSpawnPos(currentCheckpointIdx)
+	-- 2. Kiểm tra người chơi rơi vực -> đưa an toàn về cạnh Checkpoint hiện tại (hoặc đảo Đích 500M trong lúc ăn mừng!)
+	local safeFallback = if deliveryFinished
+		then Vector3.new(0, 3, -GameConfig.TARGET_DISTANCE_M * GameConfig.STUDS_PER_METER)
+		else getCheckpointSpawnPos(currentCheckpointIdx)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local c = plr.Character
 		local r = if c then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
@@ -4583,7 +4585,8 @@ local function stepGlassBridgeTiles(now: number, crate: BasePart?)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local c = plr.Character
 		local r = if c then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-		if r and r.Position.Z < -750 and r.Position.Z > -892 and r.Position.Y > -3.5 and r.Position.Y < 6.0 then
+		local hum = if c then c:FindFirstChildOfClass("Humanoid") else nil
+		if r and hum and hum.Health > 0 and r.Position.Z < -750 and r.Position.Z > -892 and r.Position.Y > -3.5 and r.Position.Y < 6.0 then
 			table.insert(activePositions, r.Position)
 		end
 	end
@@ -5757,7 +5760,7 @@ function MonetizationService.Init()
 		for passKey, info in pairs(MonetizationConfig.GAMEPASSES) do
 			if info.Id > 0 and info.Id == passId then
 				MonetizationService.GrantGamepass(player, passKey)
-				DataManager.SavePlayer(player)
+				DataManager.RequestSave(player)
 			end
 		end
 	end)
@@ -6033,7 +6036,7 @@ function RagdollManager.TriggerTumble(player: Player, impulseVec: Vector3, custo
 	RagdollManager.SendClientPush(player, "Ragdoll", scaledImpulse, duration)
 
 	task.delay(duration, function()
-		if ragdollTokens[player] ~= tok then
+		if ragdollTokens[player] ~= tok or player.Character ~= char then
 			return
 		end
 		player:SetAttribute("IsRagdolled", false)
@@ -6084,7 +6087,11 @@ function RagdollManager.TryUseJetpack(player: Player)
 		RagdollManager.RecoverFromRagdoll(player)
 	end
 
-	local boostVec = Vector3.new(0, GameConfig.RAGDOLL.JetpackUpwardImpulse, GameConfig.RAGDOLL.JetpackForwardBoost)
+	-- Tự kéo ngang hướng về tim cầu (X = 0) khi đang bị gió/búa hất ra ngoài mép (|X| > 6.5) để cứu rơi vực chuẩn xác!
+	local lateralRecoverX = if math.abs(root.Position.X) > 6.5
+		then math.clamp(-root.Position.X * 1.65, -38, 38)
+		else 0
+	local boostVec = Vector3.new(lateralRecoverX, GameConfig.RAGDOLL.JetpackUpwardImpulse, GameConfig.RAGDOLL.JetpackForwardBoost)
 	RagdollManager.SendClientPush(player, "Jetpack", boostVec, 0)
 	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 		player,
@@ -6398,7 +6405,9 @@ RemotesInit.GetEvent("ClientImpulseEvent").OnClientEvent:Connect(function(mode: 
 		hum.PlatformStand = false
 		hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		local cur = root.AssemblyLinearVelocity
-		root.AssemblyLinearVelocity = Vector3.new(cur.X, vec.Y, cur.Z + vec.Z)
+		local nextVx = if math.abs(vec.X) > 0.1 then vec.X else cur.X * 0.35
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.AssemblyLinearVelocity = Vector3.new(nextVx, vec.Y, math.clamp(cur.Z, -14, 14) + vec.Z)
 
 		-- Hiệu ứng phụt tia lửa phản lực dưới lưng trong 0.45 giây
 		local burst = Instance.new("ParticleEmitter")
@@ -8286,10 +8295,28 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		btnJetpack.Text = string.format("PHẢN LỰC (%ds)", math.ceil(jpReadyAt - now))
 		btnJetpack.BackgroundColor3 = Color3.fromRGB(48, 74, 98)
 	else
-		btnJetpack.Text = "PHẢN LỰC [Q]"
-		btnJetpack.BackgroundColor3 = if hasJetpackOwned
-			then Color3.fromRGB(28, 165, 215)
-			else Color3.fromRGB(54, 108, 148)
+		local inDangerEdge = false
+		if hasJetpackOwned and pRoot and pRoot:IsA("BasePart") and pHum and pHum.Health > 0 then
+			local rx = math.abs(pRoot.Position.X)
+			local ry = pRoot.Position.Y
+			local rz = pRoot.Position.Z
+			local nearestCpZ = math.floor((rz / 300) + 0.5) * 300
+			local onCheckpointPad = (nearestCpZ <= -300 and nearestCpZ >= -1500)
+				and math.abs(rz - nearestCpZ) <= 17
+				and rx <= 15.5
+			local onDepotPad = (rz >= -11 and rx <= 19.0)
+			inDangerEdge = (ry < -1.2) or (not onDepotPad and not onCheckpointPad and rx >= 11.5)
+		end
+		if inDangerEdge then
+			local pulse = (math.floor(now * 5) % 2) == 0
+			btnJetpack.Text = "CỨU NGAY [Q]!"
+			btnJetpack.BackgroundColor3 = if pulse then Color3.fromRGB(255, 195, 40) else Color3.fromRGB(30, 230, 225)
+		else
+			btnJetpack.Text = "PHẢN LỰC [Q]"
+			btnJetpack.BackgroundColor3 = if hasJetpackOwned
+				then Color3.fromRGB(28, 165, 215)
+				else Color3.fromRGB(54, 108, 148)
+		end
 	end
 
 	if trollReadyAtClock > now then

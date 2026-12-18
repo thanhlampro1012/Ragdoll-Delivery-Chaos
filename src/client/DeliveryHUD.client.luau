@@ -1715,10 +1715,28 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		btnJetpack.Text = string.format("PHẢN LỰC (%ds)", math.ceil(jpReadyAt - now))
 		btnJetpack.BackgroundColor3 = Color3.fromRGB(48, 74, 98)
 	else
-		btnJetpack.Text = "PHẢN LỰC [Q]"
-		btnJetpack.BackgroundColor3 = if hasJetpackOwned
-			then Color3.fromRGB(28, 165, 215)
-			else Color3.fromRGB(54, 108, 148)
+		local inDangerEdge = false
+		if hasJetpackOwned and pRoot and pRoot:IsA("BasePart") and pHum and pHum.Health > 0 then
+			local rx = math.abs(pRoot.Position.X)
+			local ry = pRoot.Position.Y
+			local rz = pRoot.Position.Z
+			local nearestCpZ = math.floor((rz / 300) + 0.5) * 300
+			local onCheckpointPad = (nearestCpZ <= -300 and nearestCpZ >= -1500)
+				and math.abs(rz - nearestCpZ) <= 17
+				and rx <= 15.5
+			local onDepotPad = (rz >= -11 and rx <= 19.0)
+			inDangerEdge = (ry < -1.2) or (not onDepotPad and not onCheckpointPad and rx >= 11.5)
+		end
+		if inDangerEdge then
+			local pulse = (math.floor(now * 5) % 2) == 0
+			btnJetpack.Text = "CỨU NGAY [Q]!"
+			btnJetpack.BackgroundColor3 = if pulse then Color3.fromRGB(255, 195, 40) else Color3.fromRGB(30, 230, 225)
+		else
+			btnJetpack.Text = "PHẢN LỰC [Q]"
+			btnJetpack.BackgroundColor3 = if hasJetpackOwned
+				then Color3.fromRGB(28, 165, 215)
+				else Color3.fromRGB(54, 108, 148)
+		end
 	end
 
 	if trollReadyAtClock > now then

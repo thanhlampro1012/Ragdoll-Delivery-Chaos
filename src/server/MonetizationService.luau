@@ -489,7 +489,7 @@ function MonetizationService.Init()
 		for passKey, info in pairs(MonetizationConfig.GAMEPASSES) do
 			if info.Id > 0 and info.Id == passId then
 				MonetizationService.GrantGamepass(player, passKey)
-				DataManager.SavePlayer(player)
+				DataManager.RequestSave(player)
 			end
 		end
 	end)

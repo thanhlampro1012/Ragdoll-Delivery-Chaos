@@ -99,7 +99,9 @@ RemotesInit.GetEvent("ClientImpulseEvent").OnClientEvent:Connect(function(mode: 
 		hum.PlatformStand = false
 		hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		local cur = root.AssemblyLinearVelocity
-		root.AssemblyLinearVelocity = Vector3.new(cur.X, vec.Y, cur.Z + vec.Z)
+		local nextVx = if math.abs(vec.X) > 0.1 then vec.X else cur.X * 0.35
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.AssemblyLinearVelocity = Vector3.new(nextVx, vec.Y, math.clamp(cur.Z, -14, 14) + vec.Z)
 
 		-- Hiệu ứng phụt tia lửa phản lực dưới lưng trong 0.45 giây
 		local burst = Instance.new("ParticleEmitter")

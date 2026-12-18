@@ -218,7 +218,7 @@ function RagdollManager.TriggerTumble(player: Player, impulseVec: Vector3, custo
 	RagdollManager.SendClientPush(player, "Ragdoll", scaledImpulse, duration)
 
 	task.delay(duration, function()
-		if ragdollTokens[player] ~= tok then
+		if ragdollTokens[player] ~= tok or player.Character ~= char then
 			return
 		end
 		player:SetAttribute("IsRagdolled", false)
@@ -269,7 +269,11 @@ function RagdollManager.TryUseJetpack(player: Player)
 		RagdollManager.RecoverFromRagdoll(player)
 	end
 
-	local boostVec = Vector3.new(0, GameConfig.RAGDOLL.JetpackUpwardImpulse, GameConfig.RAGDOLL.JetpackForwardBoost)
+	-- Tự kéo ngang hướng về tim cầu (X = 0) khi đang bị gió/búa hất ra ngoài mép (|X| > 6.5) để cứu rơi vực chuẩn xác!
+	local lateralRecoverX = if math.abs(root.Position.X) > 6.5
+		then math.clamp(-root.Position.X * 1.65, -38, 38)
+		else 0
+	local boostVec = Vector3.new(lateralRecoverX, GameConfig.RAGDOLL.JetpackUpwardImpulse, GameConfig.RAGDOLL.JetpackForwardBoost)
 	RagdollManager.SendClientPush(player, "Jetpack", boostVec, 0)
 	RemotesInit.GetEvent("GameBannerAlert"):FireClient(
 		player,

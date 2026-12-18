@@ -287,7 +287,7 @@ def test_hud_zindex_and_mobile_width(hud: str, mon: str, errors: list[str]) -> N
             errors.append(f"[SYNC] MonetizationService.SyncPerks thieu truong '{sync_field}' cho DeliveryHUD")
 
 
-def test_production_hardening(cb: str, dm: str, ms: str, hud: str, errors: list[str]) -> None:
+def test_production_hardening(cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, errors: list[str]) -> None:
     # 1. DataManager phai dung UpdateAsync thay vi SetAsync de chong ghi de mat tien trinh khi rejoin
     if "storeRef:UpdateAsync(" not in dm:
         errors.append("[DATA] DataManager.SavePlayer chua dung UpdateAsync an toan!")
@@ -324,6 +324,13 @@ def test_production_hardening(cb: str, dm: str, ms: str, hud: str, errors: list[
     if "AmbientMountainWind" not in hud or "refreshAmbientWind()" not in hud:
         errors.append("[AUDIO] DeliveryHUD thieu AmbientMountainWind hoac chua noi refreshAmbientWind vao nut mute")
 
+    # 5. Jetpack [Q] phai co keo ngang thong minh ve tim cau & Cau Kinh phai kiem tra hum.Health > 0
+    if "lateralRecoverX" not in rm:
+        errors.append("[JETPACK] RagdollManager.TryUseJetpack thieu luc keo ngang lateralRecoverX ve tim cau!")
+    gb_idx = hd.find("local function stepGlassBridgeTiles(")
+    if gb_idx == -1 or "hum.Health > 0" not in hd[gb_idx : gb_idx + 1200]:
+        errors.append("[GLASS] HazardDirector.stepGlassBridgeTiles thieu kiem tra hum.Health > 0 (xac chet lam vo kinh!)")
+
 
 def main() -> int:
     errors: list[str] = []
@@ -333,6 +340,7 @@ def main() -> int:
     hd = read_text("src/server/HazardDirector.luau")
     dm = read_text("src/server/DataManager.luau")
     ms = read_text("src/server/Main.server.luau")
+    rm = read_text("src/server/RagdollManager.luau")
     mon = read_text("src/server/MonetizationService.luau")
     hud = read_text("src/client/DeliveryHUD.client.luau")
 
@@ -343,7 +351,7 @@ def main() -> int:
         (test_config_integrity, (gc, errors)),
         (test_server_memory_cleanup, (errors,)),
         (test_hud_zindex_and_mobile_width, (hud, mon, errors)),
-        (test_production_hardening, (cb, dm, ms, hud, errors)),
+        (test_production_hardening, (cb, dm, ms, rm, hd, hud, errors)),
     ):
         try:
             test_fn(*args)
