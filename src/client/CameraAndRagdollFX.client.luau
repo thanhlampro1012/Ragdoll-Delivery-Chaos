@@ -4,9 +4,11 @@
 -- 2. Nghiêng nhẹ Camera khi nằm ngã Ragdoll & Highlight Kiện Hàng dẫn đường trực quan cho người mới.
 
 local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local localPlayer = Players.LocalPlayer
@@ -64,6 +66,151 @@ local BASE_CAMERA_FOV = 70
 local shakeMagnitude = 0
 local fovBoost = 0
 local fovDirty = false
+
+-- Hệ thống Đồ Họa 3 Cấp Bậc (THẤP / VỪA / CAO): tự nhận diện Mobile/PC & tối ưu 60 FPS cho máy yếu RAM 2GB!
+local defaultGraphicsTier = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	then "Medium"
+	else "High"
+if typeof(localPlayer:GetAttribute("GraphicsTier")) ~= "string" then
+	localPlayer:SetAttribute("GraphicsTier", defaultGraphicsTier)
+end
+
+local highDetailParts: { BasePart } = {}
+local highDetailSet: { [BasePart]: boolean } = {}
+local ambientWeatherEmitters: { ParticleEmitter } = {}
+local ambientEmitterSet: { [ParticleEmitter]: boolean } = {}
+local trophyHaloPart: BasePart? = nil
+local trophyHaloBaseCf: CFrame? = nil
+local balloonParts: { { Part: BasePart, BaseCf: CFrame } } = {}
+local balloonSeen: { [BasePart]: boolean } = {}
+local currentGraphicsSpec: GameConfig.GraphicsTierSpec = GameConfig.GRAPHICS_TIERS[defaultGraphicsTier]
+
+local function registerSceneryInstance(inst: Instance)
+	if inst:IsA("BasePart") then
+		if inst:GetAttribute("DetailTier") == "High" and not highDetailSet[inst] then
+			highDetailSet[inst] = true
+			table.insert(highDetailParts, inst)
+			inst.LocalTransparencyModifier = if currentGraphicsSpec.ShowHighDetailParts then 0 else 1
+		end
+		if inst.Name == "SummitTrophyHalo" then
+			trophyHaloPart = inst
+			trophyHaloBaseCf = inst.CFrame
+		elseif
+			(inst.Name == "SummitHotAirBalloon" or inst.Name == "SummitBalloonBand" or inst.Name == "SummitBalloonBasket")
+			and not balloonSeen[inst]
+		then
+			balloonSeen[inst] = true
+			table.insert(balloonParts, { Part = inst, BaseCf = inst.CFrame })
+		end
+	elseif inst:IsA("ParticleEmitter") and inst:GetAttribute("AmbientVfx") == true and not ambientEmitterSet[inst] then
+		ambientEmitterSet[inst] = true
+		table.insert(ambientWeatherEmitters, inst)
+		local baseRate = tonumber(inst:GetAttribute("BaseRate")) or 12
+		inst.Rate = baseRate * currentGraphicsSpec.AmbientVfxRateScale
+		inst.Enabled = currentGraphicsSpec.AmbientVfxRateScale > 0
+	end
+end
+
+local function applyGraphicsTier()
+	local tierId = tostring(localPlayer:GetAttribute("GraphicsTier") or defaultGraphicsTier)
+	local spec = GameConfig.GRAPHICS_TIERS[tierId] or GameConfig.GRAPHICS_TIERS.Medium
+	currentGraphicsSpec = spec
+
+	local isStorm = Lighting:GetAttribute("RunStormMode") == true
+	local modId = tostring(Lighting:GetAttribute("RunModifierId") or "Normal")
+
+	Lighting.GlobalShadows = spec.GlobalShadows
+	Lighting.EnvironmentDiffuseScale = 0.85 * spec.EnvReflectScale
+	Lighting.EnvironmentSpecularScale = 0.72 * spec.EnvReflectScale
+
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		local baseDensity = if isStorm then 0.42 elseif modId == "SlipperyChaos" then 0.32 else 0.26
+		atmo.Density = baseDensity * spec.AtmosphereScale
+	end
+
+	local colorGrade = Lighting:FindFirstChild("MountainColorGrade") :: ColorCorrectionEffect?
+	if colorGrade then
+		colorGrade.Enabled = spec.EnableColorGrade
+	end
+
+	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
+	if bloom then
+		local baseBloom = if isStorm then 0.36 elseif modId == "GoldenRush" then 0.34 else 0.26
+		bloom.Enabled = spec.EnableBloom
+		bloom.Intensity = baseBloom * spec.BloomScale
+	end
+
+	local sunRays = Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?
+	if sunRays then
+		local baseRays = if isStorm then 0.025 else 0.095
+		sunRays.Enabled = spec.EnableSunRays
+		sunRays.Intensity = baseRays * spec.SunRaysScale
+	end
+
+	local dof = Lighting:FindFirstChild("MountainDOF") :: DepthOfFieldEffect?
+	if dof then
+		dof.Enabled = spec.EnableDOF
+	end
+
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	local clouds = if terrain then terrain:FindFirstChild("MountainValleyClouds") :: Clouds? else nil
+	if clouds then
+		clouds.Enabled = spec.EnableClouds
+	end
+
+	local targetHide = if spec.ShowHighDetailParts then 0 else 1
+	for idx = #highDetailParts, 1, -1 do
+		local p = highDetailParts[idx]
+		if p.Parent then
+			p.LocalTransparencyModifier = targetHide
+		else
+			highDetailSet[p] = nil
+			table.remove(highDetailParts, idx)
+		end
+	end
+
+	local vfxScale = spec.AmbientVfxRateScale
+	for idx = #ambientWeatherEmitters, 1, -1 do
+		local em = ambientWeatherEmitters[idx]
+		if em.Parent then
+			local baseRate = tonumber(em:GetAttribute("BaseRate")) or 12
+			em.Rate = baseRate * vfxScale
+			em.Enabled = vfxScale > 0
+		else
+			ambientEmitterSet[em] = nil
+			table.remove(ambientWeatherEmitters, idx)
+		end
+	end
+end
+
+local function bindSceneryFolder(scenery: Instance)
+	for _, desc in ipairs(scenery:GetDescendants()) do
+		registerSceneryInstance(desc)
+	end
+	scenery.DescendantAdded:Connect(registerSceneryInstance)
+	applyGraphicsTier()
+end
+
+task.spawn(function()
+	local course = Workspace:WaitForChild("DeliveryCourse", 15)
+	local scenery = if course then course:WaitForChild("MountainScenery", 10) else nil
+	if scenery then
+		bindSceneryFolder(scenery)
+	end
+end)
+
+localPlayer:GetAttributeChangedSignal("GraphicsTier"):Connect(applyGraphicsTier)
+Lighting:GetAttributeChangedSignal("RunStormMode"):Connect(function()
+	task.defer(applyGraphicsTier)
+end)
+Lighting:GetAttributeChangedSignal("RunModifierId"):Connect(function()
+	task.defer(applyGraphicsTier)
+end)
+Lighting:GetAttributeChangedSignal("AtmosphereRevision"):Connect(function()
+	task.defer(applyGraphicsTier)
+end)
+task.defer(applyGraphicsTier)
 
 local function triggerCameraJuice(shake: number, fovAdd: number)
 	if shake > shakeMagnitude then
@@ -239,6 +386,22 @@ RunService.RenderStepped:Connect(function(dt: number)
 			fovDirty = false
 			if cam then
 				cam.FieldOfView = BASE_CAMERA_FOV
+			end
+		end
+	end
+
+	-- Xoay nhẹ Vòng Hào Quang Cúp 500M & nhấp nhô Khinh Khí Cầu ở cấp VỪA/CAO (tắt hoàn toàn trên cấp THẤP để giữ 60 FPS!)
+	if currentGraphicsSpec.AnimateDecor then
+		local animT = os.clock()
+		if trophyHaloPart and trophyHaloPart.Parent and trophyHaloBaseCf then
+			trophyHaloPart.CFrame = trophyHaloBaseCf * CFrame.Angles(0, animT * 1.15, 0)
+		end
+		if currentGraphicsSpec.ShowHighDetailParts and #balloonParts > 0 then
+			local bobY = math.sin(animT * 0.95) * 2.2
+			for _, rec in ipairs(balloonParts) do
+				if rec.Part.Parent then
+					rec.Part.CFrame = rec.BaseCf + Vector3.new(0, bobY, 0)
+				end
 			end
 		end
 	end

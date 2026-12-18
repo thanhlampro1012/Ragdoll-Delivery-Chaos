@@ -214,6 +214,7 @@ def test_config_integrity(gc: str, errors: list[str]) -> None:
         ("GameConfig.DAILY_QUEST_ORDER", "GameConfig.DAILY_QUESTS"),
         ("GameConfig.ACHIEVEMENT_ORDER", "GameConfig.ACHIEVEMENTS"),
         ("GameConfig.CALLOUT_ORDER", "GameConfig.CALLOUTS"),
+        ("GameConfig.GRAPHICS_TIER_ORDER", "GameConfig.GRAPHICS_TIERS"),
     ]
     for order_var, map_var in pairs:
         order_list = parse_string_list(gc, order_var)
@@ -298,7 +299,7 @@ def test_hud_zindex_and_mobile_width(hud: str, mon: str, errors: list[str]) -> N
             errors.append(f"[SYNC] MonetizationService.SyncPerks thieu truong '{sync_field}' cho DeliveryHUD")
 
 
-def test_production_hardening(gc: str, cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, errors: list[str]) -> None:
+def test_production_hardening(gc: str, cb: str, dm: str, ms: str, rm: str, hd: str, hud: str, fx: str, errors: list[str]) -> None:
     # 1. DataManager phai dung UpdateAsync thay vi SetAsync de chong ghi de mat tien trinh khi rejoin
     if "storeRef:UpdateAsync(" not in dm:
         errors.append("[DATA] DataManager.SavePlayer chua dung UpdateAsync an toan!")
@@ -357,6 +358,17 @@ def test_production_hardening(gc: str, cb: str, dm: str, ms: str, rm: str, hd: s
     if low_g_apex >= 16.2:
         errors.append(f"[MODIFIER] BouncePad duoi LowGravity={low_g} dat dinh {low_g_apex:.2f} >= 16.2 (dung xa Bua Y=17)!")
 
+    # 7. Do hoa 3 cap bac (THAP / VUA / CAO): cap Low phai tat het hieu ung nang & Client phai dong bo AtmosphereRevision
+    gfx_block = extract_table_block(gc, "GRAPHICS_TIERS")
+    low_gfx = extract_table_block(gfx_block, "Low")
+    for flag in ("GlobalShadows = false", "EnableBloom = false", "EnableDOF = false", "EnableClouds = false", "ShowHighDetailParts = false"):
+        if flag not in low_gfx:
+            errors.append(f"[GRAPHICS] Cap THAP (Low) phai bat buoc co '{flag}' de giu 60 FPS may yeu!")
+    if "AtmosphereRevision" not in cb or "AtmosphereRevision" not in fx:
+        errors.append("[GRAPHICS] Thieu dong bo AtmosphereRevision giua CourseBuilder va CameraAndRagdollFX!")
+    if "GraphicsTierBtn" not in hud or "cycleGraphicsTier" not in hud:
+        errors.append("[GRAPHICS] DeliveryHUD thieu nut doi 3 cap bac do hoa GraphicsTierBtn!")
+
 
 def main() -> int:
     errors: list[str] = []
@@ -369,6 +381,7 @@ def main() -> int:
     rm = read_text("src/server/RagdollManager.luau")
     mon = read_text("src/server/MonetizationService.luau")
     hud = read_text("src/client/DeliveryHUD.client.luau")
+    fx = read_text("src/client/CameraAndRagdollFX.client.luau")
 
     for test_fn, args in (
         (test_course_geometry, (gc, cb, errors)),
@@ -377,7 +390,7 @@ def main() -> int:
         (test_config_integrity, (gc, errors)),
         (test_server_memory_cleanup, (errors,)),
         (test_hud_zindex_and_mobile_width, (hud, mon, errors)),
-        (test_production_hardening, (gc, cb, dm, ms, rm, hd, hud, errors)),
+        (test_production_hardening, (gc, cb, dm, ms, rm, hd, hud, fx, errors)),
     ):
         try:
             test_fn(*args)

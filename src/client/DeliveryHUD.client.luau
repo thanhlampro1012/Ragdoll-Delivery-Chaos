@@ -92,15 +92,29 @@ topStroke.Parent = topBar
 
 local headerLbl = Instance.new("TextLabel")
 headerLbl.Position = UDim2.fromOffset(12, 5)
-headerLbl.Size = UDim2.new(1, -88, 0, 25)
+headerLbl.Size = UDim2.new(1, -134, 0, 25)
 headerLbl.BackgroundTransparency = 1
 headerLbl.Font = Enum.Font.GothamBold
 headerLbl.TextColor3 = Color3.fromRGB(255, 225, 105)
 headerLbl.Text = "ĐỘ CAO: 0 / 500M  |  Chặng 1: Cầu Treo Gió Tạt"
 headerLbl.Parent = topBar
-clampAutoText(headerLbl, 10, 14)
+clampAutoText(headerLbl, 9, 14)
 
--- Nút [?] mở lại Thẻ Hướng Dẫn Nhanh 3 Bước bất cứ lúc nào (cách headerLbl 6px và nút LOA 4px)
+-- Nút Đổi Đồ Họa 3 Cấp Bậc (THẤP / VỪA / CAO) ngay cạnh [?], phím tắt PC [V]
+local btnGraphics = Instance.new("TextButton")
+btnGraphics.Name = "GraphicsTierBtn"
+btnGraphics.AnchorPoint = Vector2.new(1, 0)
+btnGraphics.Position = UDim2.new(1, -74, 0, 6)
+btnGraphics.Size = UDim2.fromOffset(42, 22)
+btnGraphics.BackgroundColor3 = Color3.fromRGB(42, 118, 148)
+btnGraphics.Font = Enum.Font.GothamBlack
+btnGraphics.TextSize = 10
+btnGraphics.TextColor3 = Color3.fromRGB(238, 248, 255)
+btnGraphics.Text = "VỪA"
+btnGraphics.Parent = topBar
+addCorner(btnGraphics, 6)
+
+-- Nút [?] mở lại Thẻ Hướng Dẫn Nhanh 3 Bước bất cứ lúc nào (cách btnGraphics 4px và nút LOA 4px)
 local btnQuickGuide = Instance.new("TextButton")
 btnQuickGuide.Name = "QuickGuideBtn"
 btnQuickGuide.AnchorPoint = Vector2.new(1, 0)
@@ -1415,6 +1429,41 @@ btnQuickGuide.Activated:Connect(function()
 	end
 end)
 
+local function syncGraphicsButton()
+	local defaultTier = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		then "Medium"
+		else "High"
+	local tierId = tostring(localPlayer:GetAttribute("GraphicsTier") or defaultTier)
+	local spec = GameConfig.GRAPHICS_TIERS[tierId] or GameConfig.GRAPHICS_TIERS.Medium
+	btnGraphics.Text = spec.ShortLabel
+	btnGraphics.BackgroundColor3 = spec.ButtonColor
+end
+
+local function cycleGraphicsTier()
+	local defaultTier = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		then "Medium"
+		else "High"
+	local curTier = tostring(localPlayer:GetAttribute("GraphicsTier") or defaultTier)
+	local curIdx = table.find(GameConfig.GRAPHICS_TIER_ORDER, curTier) or 2
+	local nextIdx = (curIdx % #GameConfig.GRAPHICS_TIER_ORDER) + 1
+	local nextTier = GameConfig.GRAPHICS_TIER_ORDER[nextIdx]
+	local nextSpec = GameConfig.GRAPHICS_TIERS[nextTier]
+	localPlayer:SetAttribute("GraphicsTier", nextTier)
+	syncGraphicsButton()
+	playUiFeedback(1.42, 0.16)
+	if nextSpec then
+		local alertCol = if nextTier == "High"
+			then Color3.fromRGB(255, 222, 85)
+			elseif nextTier == "Medium" then Color3.fromRGB(110, 232, 255)
+			else Color3.fromRGB(175, 245, 195)
+		showBanner("ĐỒ HỌA: " .. nextSpec.DisplayName, alertCol)
+	end
+end
+
+btnGraphics.Activated:Connect(cycleGraphicsTier)
+localPlayer:GetAttributeChangedSignal("GraphicsTier"):Connect(syncGraphicsButton)
+syncGraphicsButton()
+
 btnShop.Activated:Connect(toggleShopModal)
 btnQuests.Activated:Connect(toggleQuestModal)
 btnInvite.Activated:Connect(function()
@@ -1486,6 +1535,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
 		toggleShopModal()
 	elseif input.KeyCode == Enum.KeyCode.M then
 		toggleQuestModal()
+	elseif input.KeyCode == Enum.KeyCode.V then
+		cycleGraphicsTier()
 	elseif input.KeyCode == Enum.KeyCode.H then
 		onboardingGuideAutoShown = true
 		local nextVisible = not onboardingCard.Visible

@@ -594,37 +594,65 @@ end
 
 function CourseBuilder.SetupLighting()
 	Lighting.ClockTime = 16.2 -- Ánh nắng chiều vàng rực trên đỉnh núi cực bắt mắt cho clip Roblox Moments & TikTok!
-	Lighting.Brightness = 2.1
-	Lighting.Ambient = Color3.fromRGB(95, 105, 125)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 130, 148)
+	Lighting.Brightness = 2.15
+	Lighting.Ambient = Color3.fromRGB(98, 108, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(126, 136, 156)
 	Lighting.GlobalShadows = true
+	Lighting.EnvironmentDiffuseScale = 0.85
+	Lighting.EnvironmentSpecularScale = 0.72
+	Lighting:SetAttribute("RunStormMode", false)
+	Lighting:SetAttribute("RunModifierId", "Normal")
 
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmo.Density = 0.26
-	atmo.Color = Color3.fromRGB(195, 215, 245)
-	atmo.Decay = Color3.fromRGB(130, 150, 185)
+	atmo.Offset = 0.18
+	atmo.Color = Color3.fromRGB(205, 220, 248)
+	atmo.Decay = Color3.fromRGB(138, 152, 190)
+	atmo.Glare = 0.18
+	atmo.Haze = 1.2
 	atmo.Parent = Lighting
+
+	local colorGrade = (Lighting:FindFirstChild("MountainColorGrade") :: ColorCorrectionEffect?) or Instance.new("ColorCorrectionEffect")
+	colorGrade.Name = "MountainColorGrade"
+	colorGrade.Brightness = 0.02
+	colorGrade.Contrast = 0.09
+	colorGrade.Saturation = 0.15
+	colorGrade.TintColor = Color3.fromRGB(255, 248, 236)
+	colorGrade.Enabled = true
+	colorGrade.Parent = Lighting
 
 	local sunRays = (Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?) or Instance.new("SunRaysEffect")
 	sunRays.Name = "MountainSunRays"
-	sunRays.Intensity = 0.085
-	sunRays.Spread = 0.65
+	sunRays.Intensity = 0.095
+	sunRays.Spread = 0.68
+	sunRays.Enabled = true
 	sunRays.Parent = Lighting
 
 	local bloom = (Lighting:FindFirstChild("MountainBloom") :: BloomEffect?) or Instance.new("BloomEffect")
 	bloom.Name = "MountainBloom"
-	bloom.Intensity = 0.22
-	bloom.Size = 18
-	bloom.Threshold = 1.55
+	bloom.Intensity = 0.26
+	bloom.Size = 20
+	bloom.Threshold = 1.48
+	bloom.Enabled = true
 	bloom.Parent = Lighting
+
+	local dof = (Lighting:FindFirstChild("MountainDOF") :: DepthOfFieldEffect?) or Instance.new("DepthOfFieldEffect")
+	dof.Name = "MountainDOF"
+	dof.FarIntensity = 0.14
+	dof.FocusDistance = 58
+	dof.InFocusRadius = 115
+	dof.NearIntensity = 0
+	dof.Enabled = true
+	dof.Parent = Lighting
 
 	local terrain = Workspace:FindFirstChildOfClass("Terrain")
 	if terrain then
 		local clouds = (terrain:FindFirstChild("MountainValleyClouds") :: Clouds?) or Instance.new("Clouds")
 		clouds.Name = "MountainValleyClouds"
-		clouds.Cover = 0.54
-		clouds.Density = 0.46
+		clouds.Cover = 0.56
+		clouds.Density = 0.48
 		clouds.Color = Color3.fromRGB(255, 240, 222)
+		clouds.Enabled = true
 		clouds.Parent = terrain
 	end
 end
@@ -978,6 +1006,171 @@ local function buildMountainScenery(sceneryFolder: Folder)
 	trophyLight.Range = 28
 	trophyLight.Shadows = false
 	trophyLight.Parent = trophyCup
+
+	-- Vòng Hào Quang Neon xoay mượt quanh Cúp Vàng 500M (Client xoay ở cấp VỪA & CAO)
+	local trophyHalo = addDecorPart(
+		"SummitTrophyHalo",
+		Vector3.new(6.8, 0.35, 6.8),
+		CFrame.new(0, 5.2, -1513.5) * CFrame.Angles(math.rad(16), 0, math.rad(12)),
+		Color3.fromRGB(95, 248, 225),
+		Enum.Material.Neon,
+		0.18
+	)
+	trophyHalo:SetAttribute("DetailTier", "Medium")
+
+	-- Thảm Vinh Quang Đỏ-Vàng dẫn vào Bục Cúp 500M (Y = +0.055 trên mặt đảo CP5 Y = +0.03, 0 Z-fighting)
+	addDecorPart(
+		"SummitVictoryCarpet",
+		Vector3.new(6.2, 0.05, 18.0),
+		CFrame.new(0, 0.055, -1501.5),
+		Color3.fromRGB(192, 38, 52),
+		Enum.Material.Fabric
+	)
+	for _, side in ipairs({ -1, 1 }) do
+		addDecorPart(
+			"SummitCarpetTrim_" .. (if side < 0 then "L" else "R"),
+			Vector3.new(0.42, 0.06, 18.0),
+			CFrame.new(side * 3.15, 0.06, -1501.5),
+			Color3.fromRGB(255, 214, 72),
+			Enum.Material.Neon,
+			0.15
+		)
+	end
+
+	-- G. Xe Tải Giao Hàng Stylized đậu tại góc phải sau Trạm 0M (X = 12.2, Z = 25.2, CanCollide=false -> không cản spawn/kéo!)
+	local truckPivot = CFrame.new(12.2, 0.03, 25.2) * CFrame.Angles(0, math.rad(14), 0)
+	local function addTruckPart(name: string, size: Vector3, localCf: CFrame, col: Color3, mat: Enum.Material, trans: number?)
+		local p = addDecorPart(name, size, truckPivot * localCf, col, mat, trans)
+		p:SetAttribute("DetailTier", "Medium")
+		return p
+	end
+	addTruckPart("DeliveryTruck_CargoBox", Vector3.new(4.6, 3.8, 5.6), CFrame.new(0, 3.0, 1.3), Color3.fromRGB(238, 242, 248), Enum.Material.SmoothPlastic)
+	addTruckPart("DeliveryTruck_Stripe", Vector3.new(4.72, 0.72, 5.4), CFrame.new(0, 3.1, 1.3), Color3.fromRGB(224, 62, 46), Enum.Material.Neon, 0.12)
+	addTruckPart("DeliveryTruck_Cab", Vector3.new(4.2, 2.9, 2.7), CFrame.new(0, 2.55, -2.8), Color3.fromRGB(235, 172, 42), Enum.Material.SmoothPlastic)
+	addTruckPart("DeliveryTruck_Windshield", Vector3.new(3.7, 1.35, 0.25), CFrame.new(0, 3.1, -4.16), Color3.fromRGB(82, 165, 225), Enum.Material.Glass, 0.2)
+	for _, side in ipairs({ -1, 1 }) do
+		addTruckPart("DeliveryTruck_Headlight_" .. (if side < 0 then "L" else "R"), Vector3.new(0.75, 0.5, 0.22), CFrame.new(side * 1.4, 1.85, -4.18), Color3.fromRGB(255, 242, 165), Enum.Material.Neon)
+		for _, wz in ipairs({ -2.7, 2.5 }) do
+			local wheel = addTruckPart(
+				string.format("DeliveryTruck_Wheel_%s_%d", if side < 0 then "L" else "R", if wz < 0 then 1 else 2),
+				Vector3.new(0.7, 1.7, 1.7),
+				CFrame.new(side * 2.25, 0.85, wz),
+				Color3.fromRGB(34, 38, 46),
+				Enum.Material.Rubber
+			)
+			wheel.Shape = Enum.PartType.Cylinder
+		end
+	end
+
+	-- H. Tầng Chi Tiết Đồ Họa CAO (DetailTier = "High" — Client tự ẩn tức thì ở cấp THẤP/VỪA để giữ 60 FPS máy RAM 2GB!)
+	local function addHighPart(name: string, size: Vector3, cf: CFrame, col: Color3, mat: Enum.Material, trans: number?): Part
+		local p = addDecorPart(name, size, cf, col, mat, trans)
+		p:SetAttribute("DetailTier", "High")
+		p:SetAttribute("BaseTransparency", trans or 0)
+		return p
+	end
+
+	-- H1. Thanh ván gỗ nổi & Đèn lồng dây cáp trên Cầu Treo Chặng 1 (-22 -> -272)
+	for plankIdx = 1, 18 do
+		local pz = -22 - (plankIdx - 1) * 14.5
+		addHighPart(
+			"Stage1CrossPlank_" .. tostring(plankIdx),
+			Vector3.new(18.5, 0.06, 1.35),
+			CFrame.new(0, 0.03, pz),
+			if plankIdx % 2 == 0 then Color3.fromRGB(168, 118, 72) else Color3.fromRGB(128, 86, 52),
+			Enum.Material.WoodPlanks
+		)
+		if plankIdx % 2 == 1 then
+			for _, side in ipairs({ -1, 1 }) do
+				addHighPart(
+					string.format("BridgeLantern_%d_%s", plankIdx, if side < 0 then "L" else "R"),
+					Vector3.new(0.85, 1.15, 0.85),
+					CFrame.new(side * 9.5, 5.2, pz),
+					Color3.fromRGB(255, 214, 110),
+					Enum.Material.Neon,
+					0.1
+				)
+			end
+		end
+	end
+
+	-- H2. Cụm tinh thể băng phụ tạo dáng pha lê đa chóp dọc Chặng 3
+	for cIdx = 1, 4 do
+		local cz = -632 - (cIdx - 1) * 34
+		for _, side in ipairs({ -1, 1 }) do
+			addHighPart(
+				string.format("IceCrystalSub_%d_%s", cIdx, if side < 0 then "L" else "R"),
+				Vector3.new(1.5, 4.2, 1.5),
+				CFrame.new(side * 14.6, 1.5, cz + 2.4) * CFrame.Angles(math.rad(-side * 22), math.rad(cIdx * 35), math.rad(side * 26)),
+				Color3.fromRGB(190, 245, 255),
+				Enum.Material.Neon,
+				0.26
+			)
+		end
+	end
+
+	-- H3. Cụm mây 3D phồng bồng bềnh đa khối dưới vực (|X| = 40..66, Y = -18..-34 — giống hẳn thumbnail 3D!)
+	for clIdx = 1, 12 do
+		local cz = 15 - (clIdx - 1) * 138
+		local side = if clIdx % 2 == 0 then 1 else -1
+		local baseX = side * (44 + (clIdx * 7) % 20)
+		local baseY = -20 - (clIdx % 3) * 6
+		addHighPart("StylizedCloudA_" .. tostring(clIdx), Vector3.new(22, 6.5, 16), CFrame.new(baseX, baseY, cz), Color3.fromRGB(246, 248, 255), Enum.Material.SmoothPlastic, 0.16)
+		addHighPart("StylizedCloudB_" .. tostring(clIdx), Vector3.new(15, 7.8, 12), CFrame.new(baseX + side * 6, baseY + 2.6, cz - 4), Color3.fromRGB(255, 252, 248), Enum.Material.SmoothPlastic, 0.14)
+		addHighPart("StylizedCloudC_" .. tostring(clIdx), Vector3.new(14, 5.2, 11), CFrame.new(baseX - side * 5, baseY + 1.2, cz + 5), Color3.fromRGB(238, 244, 255), Enum.Material.SmoothPlastic, 0.22)
+	end
+
+	-- H4. Khinh Khí Cầu Vinh Quang 500M lơ lửng phía sau Đích (X = 28, Y = 54, Z = -1575)
+	local balloonAnchor = addHighPart("SummitHotAirBalloon", Vector3.new(16, 16, 16), CFrame.new(28, 56, -1575), Color3.fromRGB(235, 72, 64), Enum.Material.SmoothPlastic, 0)
+	balloonAnchor.Shape = Enum.PartType.Ball
+	local balloonBand = addHighPart("SummitBalloonBand", Vector3.new(4.2, 16.6, 16.6), CFrame.new(28, 56, -1575) * CFrame.Angles(0, 0, math.pi * 0.5), Color3.fromRGB(255, 214, 68), Enum.Material.Neon, 0.12)
+	balloonBand.Shape = Enum.PartType.Cylinder
+	addHighPart("SummitBalloonBasket", Vector3.new(4.2, 3.2, 4.2), CFrame.new(28, 43.5, -1575), Color3.fromRGB(148, 98, 56), Enum.Material.WoodPlanks, 0)
+
+	-- H5. 3 Vùng Hạt Thời Tiết 3D Nhẹ (Bụi nắng vàng Trạm 0M + Tuyết rơi Chặng 3 & Chặng 5 — Client tự chỉnh Rate 0 / 0.45x / 1x!)
+	local function addWeatherZone(name: string, pos: Vector3, size: Vector3, color: ColorSequence, baseRate: number, speed: NumberRange, sizeSeq: NumberSequence)
+		local zone = addDecorPart(name, size, CFrame.new(pos), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
+		local em = Instance.new("ParticleEmitter")
+		em.Name = "AmbientWeatherEmitter"
+		em.Color = color
+		em.Size = sizeSeq
+		em.Rate = baseRate
+		em.Lifetime = NumberRange.new(3.5, 5.5)
+		em.Speed = speed
+		em.LightEmission = 0.65
+		em.EmissionDirection = Enum.NormalId.Bottom
+		em.SpreadAngle = Vector2.new(28, 28)
+		em.Parent = zone
+		em:SetAttribute("BaseRate", baseRate)
+		em:SetAttribute("AmbientVfx", true)
+	end
+	addWeatherZone(
+		"WeatherZone_GoldenDepot",
+		Vector3.new(0, 18, -30),
+		Vector3.new(38, 1, 120),
+		ColorSequence.new(Color3.fromRGB(255, 232, 128), Color3.fromRGB(255, 198, 92)),
+		10,
+		NumberRange.new(1.5, 3.2),
+		NumberSequence.new(0.28, 0.08)
+	)
+	addWeatherZone(
+		"WeatherZone_AlpineSnow",
+		Vector3.new(0, 22, -745),
+		Vector3.new(34, 1, 240),
+		ColorSequence.new(Color3.fromRGB(235, 248, 255), Color3.fromRGB(190, 232, 255)),
+		18,
+		NumberRange.new(4.5, 8.0),
+		NumberSequence.new(0.32, 0.14)
+	)
+	addWeatherZone(
+		"WeatherZone_SummitSnow",
+		Vector3.new(0, 24, -1380),
+		Vector3.new(36, 1, 220),
+		ColorSequence.new(Color3.fromRGB(255, 250, 242), Color3.fromRGB(215, 238, 255)),
+		16,
+		NumberRange.new(4.0, 7.5),
+		NumberSequence.new(0.34, 0.14)
+	)
 end
 
 -- Dựng Trụ Bật / Tắt Chế Độ Đèo Bão Tố (Hardcore x1.5 Xu) tại mép trái sân xuất phát (X = -15, Z = 8)
@@ -1118,6 +1311,7 @@ end
 
 function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolean)
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local colorGrade = Lighting:FindFirstChild("MountainColorGrade") :: ColorCorrectionEffect?
 	local sunRays = Lighting:FindFirstChild("MountainSunRays") :: SunRaysEffect?
 	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
 	local terrain = Workspace:FindFirstChildOfClass("Terrain")
@@ -1131,6 +1325,11 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 			atmo.Density = 0.42
 			atmo.Color = Color3.fromRGB(165, 130, 225)
 			atmo.Decay = Color3.fromRGB(95, 70, 140)
+		end
+		if colorGrade then
+			colorGrade.TintColor = Color3.fromRGB(236, 222, 255)
+			colorGrade.Contrast = 0.14
+			colorGrade.Saturation = 0.18
 		end
 		if sunRays then
 			sunRays.Intensity = 0.025
@@ -1171,13 +1370,18 @@ function CourseBuilder.SetStormModeVisuals(courseFolder: Folder, enabled: boolea
 end
 
 function CourseBuilder.ApplyAtmosphereForRun(courseFolder: Folder, stormEnabled: boolean, modifierId: string?)
+	local resolvedModId = modifierId or "Normal"
 	CourseBuilder.SetStormModeVisuals(courseFolder, stormEnabled)
+	Lighting:SetAttribute("RunStormMode", stormEnabled)
+	Lighting:SetAttribute("RunModifierId", resolvedModId)
+	Lighting:SetAttribute("AtmosphereRevision", (tonumber(Lighting:GetAttribute("AtmosphereRevision")) or 0) + 1)
 	if stormEnabled then
 		return
 	end
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 	local bloom = Lighting:FindFirstChild("MountainBloom") :: BloomEffect?
-	if modifierId == "GoldenRush" then
+	local colorGrade = Lighting:FindFirstChild("MountainColorGrade") :: ColorCorrectionEffect?
+	if resolvedModId == "GoldenRush" then
 		Lighting.ClockTime = 16.9
 		Lighting.Brightness = 2.45
 		if atmo then
@@ -1187,26 +1391,42 @@ function CourseBuilder.ApplyAtmosphereForRun(courseFolder: Folder, stormEnabled:
 		if bloom then
 			bloom.Intensity = 0.34
 		end
-	elseif modifierId == "LowGravity" then
+		if colorGrade then
+			colorGrade.TintColor = Color3.fromRGB(255, 242, 206)
+			colorGrade.Saturation = 0.22
+		end
+	elseif resolvedModId == "LowGravity" then
 		Lighting.ClockTime = 18.1
 		Lighting.Brightness = 1.9
 		if atmo then
 			atmo.Color = Color3.fromRGB(165, 205, 255)
 			atmo.Decay = Color3.fromRGB(92, 125, 195)
 		end
-	elseif modifierId == "SlipperyChaos" then
+		if colorGrade then
+			colorGrade.TintColor = Color3.fromRGB(224, 236, 255)
+			colorGrade.Saturation = 0.18
+		end
+	elseif resolvedModId == "SlipperyChaos" then
 		Lighting.ClockTime = 14.5
 		Lighting.Brightness = 2.15
 		if atmo then
 			atmo.Density = 0.32
 			atmo.Color = Color3.fromRGB(185, 232, 255)
 		end
-	elseif modifierId == "MeteorShower" then
+		if colorGrade then
+			colorGrade.TintColor = Color3.fromRGB(228, 246, 255)
+			colorGrade.Saturation = 0.16
+		end
+	elseif resolvedModId == "MeteorShower" then
 		Lighting.ClockTime = 17.6
 		Lighting.Brightness = 1.85
 		if atmo then
 			atmo.Color = Color3.fromRGB(255, 175, 138)
 			atmo.Decay = Color3.fromRGB(155, 86, 72)
+		end
+		if colorGrade then
+			colorGrade.TintColor = Color3.fromRGB(255, 226, 214)
+			colorGrade.Saturation = 0.2
 		end
 	end
 end
