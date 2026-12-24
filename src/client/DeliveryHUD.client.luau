@@ -62,7 +62,7 @@ local function addCorner(obj: GuiObject, r: number)
 	c.Parent = obj
 end
 
-local function clampAutoText(lbl: TextLabel, minSz: number, maxSz: number)
+local function clampAutoText(lbl: TextLabel | TextButton, minSz: number, maxSz: number)
 	lbl.TextScaled = true
 	local c = Instance.new("UITextSizeConstraint")
 	c.MinTextSize = minSz
@@ -700,7 +700,9 @@ local function addRow(txt: string, bg: Color3, cb: () -> ()): TextButton
 	b.ZIndex = 10
 	b.Parent = scroll
 	addCorner(b, 8)
-	b.Activated:Connect(cb)
+	b.Activated:Connect(function()
+		cb()
+	end)
 	return b
 end
 
@@ -1395,7 +1397,9 @@ local function dismissOnboardingGuide()
 	onboardingCard.Visible = false
 end
 
-btnStartGuide.Activated:Connect(dismissOnboardingGuide)
+btnStartGuide.Activated:Connect(function()
+	dismissOnboardingGuide()
+end)
 
 -- 5. Nút bấm & Phím tắt PC
 local actionRemote = RemotesInit.GetEvent("CarrierActionRequest")
@@ -1587,7 +1591,7 @@ end)
 
 -- 6. Đồng bộ dữ liệu từ Server & Polling dự phòng từ leaderstats
 local lastKnownCoins = 60
-local lastPerksPayload: { [string]: any }? = nil
+local lastPerksPayload: { [string]: unknown }? = nil
 
 local function syncCoinsLabel(val: number)
 	lastKnownCoins = val
@@ -1677,7 +1681,7 @@ local cachedTrollCharges: number? = nil
 local trollReadyAtClock = 0
 local hasJetpackOwned = false
 
-local function applyPerksToUi(perks: { [string]: any })
+local function applyPerksToUi(perks: { [string]: unknown })
 	hasJetpackOwned = perks.HasJetpack == true
 	local charges = tonumber(perks.TrollCharges) or 0
 	if cachedTrollCharges ~= nil and charges < cachedTrollCharges then
@@ -1713,7 +1717,9 @@ local function applyPerksToUi(perks: { [string]: any })
 		else L("[PASS] Heavy Safety Helmet (-40% Hammer Knockback)", "[PASS] Mũ Bảo Hộ Chống Văng (-40% Lực Hất Búa Đập)")
 
 	-- Đồng bộ trạng thái Bộ Sưu Tập Hiệu Ứng Dây Thừng cá nhân (Mở khóa / Trang bị / Đang dùng)
-	local unlockedMap = if typeof(perks.UnlockedRopeSkins) == "table" then perks.UnlockedRopeSkins else {}
+	local unlockedMap: { [string]: unknown } = if typeof(perks.UnlockedRopeSkins) == "table"
+		then (perks.UnlockedRopeSkins :: { [string]: unknown })
+		else {}
 	local equippedSkin = if typeof(perks.EquippedRopeSkin) == "string" then perks.EquippedRopeSkin else "Default"
 	local hasVIP = perks.HasVIP == true
 
@@ -1738,7 +1744,9 @@ local function applyPerksToUi(perks: { [string]: any })
 	end
 
 	-- Đồng bộ trạng thái Kho Vệt Chạy 3D Cá Nhân (Carrier Trails)
-	local unlockedTrailMap = if typeof(perks.UnlockedTrails) == "table" then perks.UnlockedTrails else {}
+	local unlockedTrailMap: { [string]: unknown } = if typeof(perks.UnlockedTrails) == "table"
+		then (perks.UnlockedTrails :: { [string]: unknown })
+		else {}
 	local equippedTrail = if typeof(perks.EquippedTrail) == "string" then perks.EquippedTrail else "None"
 	for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
 		local tBtn = trailButtons[trailId]
@@ -1757,8 +1765,12 @@ local function applyPerksToUi(perks: { [string]: any })
 	end
 
 	-- Đồng bộ tiến độ & trạng thái nhận thưởng Nhiệm Vụ Hàng Ngày
-	local qProgMap = if typeof(perks.DailyQuestProgress) == "table" then perks.DailyQuestProgress else {}
-	local qClaimMap = if typeof(perks.DailyQuestClaimed) == "table" then perks.DailyQuestClaimed else {}
+	local qProgMap: { [string]: unknown } = if typeof(perks.DailyQuestProgress) == "table"
+		then (perks.DailyQuestProgress :: { [string]: unknown })
+		else {}
+	local qClaimMap: { [string]: unknown } = if typeof(perks.DailyQuestClaimed) == "table"
+		then (perks.DailyQuestClaimed :: { [string]: unknown })
+		else {}
 	local claimableCount = 0
 	local claimedCount = 0
 
@@ -1842,7 +1854,9 @@ local function applyPerksToUi(perks: { [string]: any })
 	end
 
 	-- Đồng bộ trạng thái Thành Tích & Huy Hiệu Vĩnh Viễn
-	local achMap = if typeof(perks.UnlockedAchievements) == "table" then perks.UnlockedAchievements else {}
+	local achMap: { [string]: unknown } = if typeof(perks.UnlockedAchievements) == "table"
+		then (perks.UnlockedAchievements :: { [string]: unknown })
+		else {}
 	local rescuesDone = tonumber(perks.RescuesCompleted) or 0
 	for _, achId in ipairs(GameConfig.ACHIEVEMENT_ORDER) do
 		local aRow = achievementRowUIs[achId]
@@ -1911,12 +1925,12 @@ end)
 
 applyStaticLocalization()
 
-RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { [string]: any })
+RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { [string]: unknown })
 	lastPerksPayload = perks
 	applyPerksToUi(perks)
 end)
 
-RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
+RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
 	local isStorm = snap.IsStormMode == true
 	if isStorm ~= isStormAmbient then
 		isStormAmbient = isStorm
@@ -1936,17 +1950,21 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
 		then "  |  " .. formatRunClock(runSec, false)
 		else ""
+	local metersVal = tonumber(snap.Meters) or 0
+	local targetM = math.max(1, tonumber(snap.TargetMeters) or 500)
+	local integrityPct = tonumber(snap.IntegrityPct) or 0
+	local carriersCount = tonumber(snap.CarriersCount) or 0
+	local cpMeters = tonumber(snap.CheckpointMeters) or 0
 	local stageIdx = tonumber(snap.StageIndex) or 1
 	local stageText = Locale.StageTitle(stageIdx, currentLang)
-	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(snap.Meters), snap.TargetMeters, stageText, timerSuffix)
+	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(metersVal), targetM, stageText, timerSuffix)
 	topStroke.Color = if isStorm
 		then Color3.fromRGB(225, 95, 255)
 		elseif modSpec and modId ~= "Normal" then modSpec.Color
 		else Color3.fromRGB(245, 185, 65)
 
 	-- Cập nhật thanh Mini-Map 5 chặng & 5 chốt Checkpoint
-	local targetM = math.max(1, tonumber(snap.TargetMeters) or 500)
-	local ratio = math.clamp((tonumber(snap.Meters) or 0) / targetM, 0, 1)
+	local ratio = math.clamp(metersVal / targetM, 0, 1)
 	routeFill.Size = UDim2.fromScale(ratio, 1)
 	routeFill.BackgroundColor3 = if isStorm then Color3.fromRGB(225, 95, 255) else Color3.fromRGB(75, 215, 255)
 	cratePin.Position = UDim2.new(ratio, 0, 0.5, 0)
@@ -1962,7 +1980,6 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		playerPin.Visible = false
 	end
 
-	local cpMeters = tonumber(snap.CheckpointMeters) or 0
 	local finished = snap.IsFinished == true
 	for cpIdx = 1, 5 do
 		local dot = cpDotList[cpIdx]
@@ -1977,24 +1994,24 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	local bombSec = tonumber(snap.BombSeconds)
 	local shieldSec = tonumber(snap.ShieldSeconds) or 0
 	if finished then
-		crateIntegrityLbl.Text = string.format(L("DELIVERED! (%d%%)", "VỀ ĐÍCH! (%d%%)"), snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("DELIVERED! (%d%%)", "VỀ ĐÍCH! (%d%%)"), integrityPct)
 		crateIntegrityLbl.TextColor3 = Color3.fromRGB(95, 250, 145)
 	elseif shieldSec > 0 then
-		crateIntegrityLbl.Text = string.format(L("SHIELD: %ds | %d%%", "KHIÊN: %ds | %d%%"), shieldSec, snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("SHIELD: %ds | %d%%", "KHIÊN: %ds | %d%%"), shieldSec, integrityPct)
 		crateIntegrityLbl.TextColor3 = Color3.fromRGB(95, 245, 255)
 	elseif bombSec ~= nil then
 		local urgentBomb = snap.BombArmed == true and bombSec <= 10
-		crateIntegrityLbl.Text = string.format(L("BOMB: %ds | %d%%", "BOM: %ds | %d%%"), bombSec, snap.IntegrityPct)
-		crateIntegrityLbl.TextColor3 = if urgentBomb or snap.IntegrityPct <= 30
+		crateIntegrityLbl.Text = string.format(L("BOMB: %ds | %d%%", "BOM: %ds | %d%%"), bombSec, integrityPct)
+		crateIntegrityLbl.TextColor3 = if urgentBomb or integrityPct <= 30
 			then Color3.fromRGB(255, 80, 80)
 			else Color3.fromRGB(255, 185, 115)
 	else
-		crateIntegrityLbl.Text = string.format(L("CRATE: %d%%", "THÙNG: %d%%"), snap.IntegrityPct)
-		crateIntegrityLbl.TextColor3 = if snap.IntegrityPct <= 30
+		crateIntegrityLbl.Text = string.format(L("CRATE: %d%%", "THÙNG: %d%%"), integrityPct)
+		crateIntegrityLbl.TextColor3 = if integrityPct <= 30
 			then Color3.fromRGB(255, 80, 80)
 			else Color3.fromRGB(115, 240, 150)
 	end
-	crewBonusLbl.Text = string.format(L("CREW: %d/4 (CP: %dM)", "KHIÊNG: %d/4 (Trạm: %dM)"), snap.CarriersCount, snap.CheckpointMeters)
+	crewBonusLbl.Text = string.format(L("CREW: %d/4 (CP: %dM)", "KHIÊNG: %d/4 (Trạm: %dM)"), carriersCount, cpMeters)
 
 	local tethered = localPlayer:GetAttribute("IsTethered") == true
 	btnRope.Text = if tethered then L("UNHOOK [R]", "THÁO DÂY [R]") else L("HOOK ROPE [R]", "MÓC DÂY [R]")
@@ -2129,7 +2146,7 @@ end)
 
 -- 8. Bảng Tổng Kết Hợp Đồng Đỉnh Đèo 500M (Hiển thị suốt 10s nghỉ & tự đóng khi xuất kho kiện hàng mới)
 local summaryToken = 0
-RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payload: { [string]: any })
+RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payload: { [string]: unknown })
 	summaryToken += 1
 	local cur = summaryToken
 
@@ -2159,7 +2176,7 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 
 	local namesList: { string } = {}
 	if typeof(payload.Contributors) == "table" then
-		for _, n in ipairs(payload.Contributors) do
+		for _, n in ipairs(payload.Contributors :: { unknown }) do
 			if typeof(n) == "string" then
 				table.insert(namesList, n)
 			end

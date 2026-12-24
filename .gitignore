@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+.serena/
 
 # Roblox Studio lock / backup files
 *.rbxl.lock

@@ -6,6 +6,20 @@ local MonetizationConfig = {}
 
 MonetizationConfig.DEV_FREE_TEST_IN_STUDIO = true
 
+export type GamepassSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	Description: string,
+}
+
+export type ProductSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	RewardAction: string,
+}
+
 MonetizationConfig.GAMEPASSES = {
 	JetpackSavePass = {
 		Id = 0,
@@ -25,7 +39,7 @@ MonetizationConfig.GAMEPASSES = {
 		PriceRobux = 79,
 		Description = "Reduces hammer, wind & troll shove knockback by 40%.",
 	},
-}
+} :: { [string]: GamepassSpec }
 
 MonetizationConfig.PRODUCTS = {
 	TrollBananaPack = {
@@ -46,6 +60,6 @@ MonetizationConfig.PRODUCTS = {
 		PriceRobux = 49,
 		RewardAction = "AirLiftNextCheckpoint",
 	},
-}
+} :: { [string]: ProductSpec }
 
 return MonetizationConfig

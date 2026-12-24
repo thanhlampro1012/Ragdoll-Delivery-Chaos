@@ -10,14 +10,13 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local AnalyticsTracker = require(ServerFolder:WaitForChild("AnalyticsTracker"))
-local CourseBuilder = require(ServerFolder:WaitForChild("CourseBuilder"))
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
-local CargoAndRopeService = require(ServerFolder:WaitForChild("CargoAndRopeService"))
-local HazardDirector = require(ServerFolder:WaitForChild("HazardDirector"))
-local MonetizationService = require(ServerFolder:WaitForChild("MonetizationService"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
+local CourseBuilder = require(script.Parent:WaitForChild("CourseBuilder"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
+local CargoAndRopeService = require(script.Parent:WaitForChild("CargoAndRopeService"))
+local HazardDirector = require(script.Parent:WaitForChild("HazardDirector"))
+local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
 
 -- 1. Khởi tạo Bản đồ 500M, Dịch vụ & Kiện Hàng đầu tiên
 Players.RespawnTime = 2.5
@@ -134,7 +133,7 @@ local function refreshDepotLeaderboard()
 		end
 	end
 
-	table.sort(entries, function(a, b)
+	table.sort(entries, function(a: CourseBuilder.LeaderboardEntry, b: CourseBuilder.LeaderboardEntry): boolean
 		if a.DeliveriesCompleted ~= b.DeliveriesCompleted then
 			return a.DeliveriesCompleted > b.DeliveriesCompleted
 		end
@@ -169,7 +168,7 @@ local lastActionClock: { [Player]: number } = {}
 local lastSyncReqClock: { [Player]: number } = {}
 local lastLangClock: { [Player]: number } = {}
 
-RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(player: Player, action: any)
+RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(player: Player, action: unknown)
 	if typeof(action) ~= "string" or #action > 32 then
 		return
 	end

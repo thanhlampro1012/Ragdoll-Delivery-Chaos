@@ -13,11 +13,34 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
 
 local CargoAndRopeService = {}
+
+export type DeliverySnapshot = {
+	Meters: number?,
+	TargetMeters: number?,
+	CargoId: string?,
+	CargoName: string?,
+	IntegrityPct: number?,
+	CarriersCount: number?,
+	CheckpointMeters: number?,
+	StageIndex: number?,
+	StageTitle: string?,
+	BaseReward: number?,
+	BombSeconds: number?,
+	BombArmed: boolean?,
+	ShieldSeconds: number?,
+	IsFinished: boolean?,
+	RunSeconds: number?,
+	RunTimerStarted: boolean?,
+	UsedAirLift: boolean?,
+	IsStormMode: boolean?,
+	ModifierId: string?,
+	ModifierTag: string?,
+	ModifierName: string?,
+}
 
 type TetherRecord = {
 	PlayerAtt: Attachment,
@@ -236,8 +259,9 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	if unlockedGuardian then
 		DataManager.RequestSave(rescuer)
 	end
-	if onPlayerProgressChanged then
-		onPlayerProgressChanged(rescuer)
+	local progressCb = onPlayerProgressChanged
+	if progressCb then
+		progressCb(rescuer)
 	end
 	local shownCoins = math.floor(baseReward * DataManager.ComputeCoinMultiplier(rescuer))
 
@@ -964,8 +988,9 @@ function CargoAndRopeService.AirLiftToNextCheckpoint(): boolean
 		end
 		DataManager.UpdateBestMeters(plr, cpMeters)
 		local questDone = DataManager.UpdateDailyQuestProgress(plr, "Reach300M", cpMeters, true)
-		if onPlayerProgressChanged then
-			onPlayerProgressChanged(plr)
+		local progressCb = onPlayerProgressChanged
+		if progressCb then
+			progressCb(plr)
 		end
 		if questDone then
 			task.delay(2.6, function()
@@ -1061,12 +1086,13 @@ function CargoAndRopeService.ApplyHazardHit(knockVelocity: Vector3, damage: numb
 	CargoAndRopeService.ApplyDamageToCrate(damage)
 end
 
-function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any })
-	local crate = cratePart
+function CargoAndRopeService.Step(dt: number): (boolean, number, DeliverySnapshot)
+	local initialCrate = cratePart
 	local spec = GameConfig.CARGO_TYPES[cargoTypeIndex]
-	if not crate then
+	if not initialCrate then
 		return false, 0, {}
 	end
+	local crate: Part = initialCrate
 
 	local now = os.clock()
 
@@ -1095,10 +1121,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 					"BOOM! Time Bomb Cargo ran out of time!",
 					"BÙM! Kiện Hàng Bom Hẹn Giờ đã phát nổ vì hết giờ!"
 				)
-				crate = cratePart
-				if not crate then
+				local respawned = cratePart
+				if not respawned then
 					return false, 0, {}
 				end
+				crate = respawned
 			end
 		end
 	end
@@ -1122,10 +1149,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			"CARGO FELL INTO THE CANYON!",
 			"KIỆN HÀNG ĐÃ RƠI XUỐNG VỰC ĐÈO!"
 		)
-		crate = cratePart
-		if not crate then
+		local respawned = cratePart
+		if not respawned then
 			return false, 0, {}
 		end
+		crate = respawned
 	elseif not deliveryFinished then
 		local offAllDecksX = math.abs(crate.Position.X) > 23.5
 		local stuckUnderDeck = (crate.Position.Y < -1.2) and (crate.AssemblyLinearVelocity.Magnitude < 2.5)
@@ -1137,10 +1165,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 					"CARGO STUCK OFF THE BRIDGE!",
 					"KIỆN HÀNG BỊ KẸT NGOÀI MÉP CẦU!"
 				)
-				crate = cratePart
-				if not crate then
+				local respawned = cratePart
+				if not respawned then
 					return false, 0, {}
 				end
+				crate = respawned
 			end
 		else
 			crateStuckTimer = 0
@@ -1315,10 +1344,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 		if cratePart ~= crate then
 			crateReplaced = true
 			validCarriers = 0
-			crate = cratePart
-			if not crate then
+			local respawned = cratePart
+			if not respawned then
 				return false, 0, {}
 			end
+			crate = respawned
 		end
 	end
 	if not crateReplaced then
@@ -1435,7 +1465,7 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 		end
 	end
 
-	local snap = {
+	local snap: DeliverySnapshot = {
 		Meters = meters,
 		TargetMeters = GameConfig.TARGET_DISTANCE_M,
 		CargoId = spec.Id,
@@ -1462,10 +1492,11 @@ function CargoAndRopeService.NeedsCrateRepair(): boolean
 end
 
 function CargoAndRopeService.CanToggleStormMode(): boolean
-	if deliveryFinished or currentCheckpointIdx > 0 or not cratePart then
+	local crate = cratePart
+	if deliveryFinished or currentCheckpointIdx > 0 or not crate then
 		return false
 	end
-	local meters = math.clamp((4 - cratePart.Position.Z) / GameConfig.STUDS_PER_METER, 0, GameConfig.TARGET_DISTANCE_M)
+	local meters = math.clamp((4 - crate.Position.Z) / GameConfig.STUDS_PER_METER, 0, GameConfig.TARGET_DISTANCE_M)
 	return meters < GameConfig.STORM_MODE.MaxToggleMeters
 end
 

@@ -15,8 +15,7 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local RagdollManager = {}
 

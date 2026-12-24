@@ -15,10 +15,9 @@ local Locale = require(Shared:WaitForChild("Locale"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
-local CargoAndRopeService = require(ServerFolder:WaitForChild("CargoAndRopeService"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
+local CargoAndRopeService = require(script.Parent:WaitForChild("CargoAndRopeService"))
 
 local MonetizationService = {}
 
@@ -177,13 +176,13 @@ end
 
 function MonetizationService.Init()
 	-- 1. Mua nâng cấp F2P bằng Xu Giao Hàng
-	RemotesInit.GetEvent("BuyUpgradeRequest").OnServerEvent:Connect(function(player: Player, upgId: any)
+	RemotesInit.GetEvent("BuyUpgradeRequest").OnServerEvent:Connect(function(player: Player, upgId: unknown)
 		if typeof(upgId) ~= "string" or not checkShopRateLimit(player) then
 			return
 		end
 		local spec = GameConfig.UPGRADES[upgId]
 		local prof = DataManager.GetProfile(player)
-		if not spec or not prof then
+		if not spec or not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -242,12 +241,12 @@ function MonetizationService.Init()
 	end)
 
 	-- 1B. Mở khóa & Trang bị Hiệu Ứng Dây Thừng & Vệt Chạy 3D Cá Nhân (F2P Xu Giao Hàng + Dây Vàng VIP)
-	RemotesInit.GetEvent("RopeSkinRequest").OnServerEvent:Connect(function(player: Player, skinId: any)
+	RemotesInit.GetEvent("RopeSkinRequest").OnServerEvent:Connect(function(player: Player, skinId: unknown)
 		if typeof(skinId) ~= "string" or #skinId > 40 or not checkShopRateLimit(player) then
 			return
 		end
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -354,12 +353,12 @@ function MonetizationService.Init()
 	end)
 
 	-- 1C. Nhập Giftcode Cộng Đồng (Kiểm tra hợp lệ trên Server & lưu RedeemedCodes chống nhập trùng)
-	RemotesInit.GetEvent("RedeemCodeRequest").OnServerEvent:Connect(function(player: Player, rawCode: any)
+	RemotesInit.GetEvent("RedeemCodeRequest").OnServerEvent:Connect(function(player: Player, rawCode: unknown)
 		if typeof(rawCode) ~= "string" or #rawCode > 32 or not checkShopRateLimit(player) then
 			return
 		end
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -414,13 +413,13 @@ function MonetizationService.Init()
 	end)
 
 	-- 1D. Nhận thưởng Nhiệm Vụ Hàng Ngày & Quà Điểm Danh 7 Ngày (Xác thực hoàn toàn trên Server)
-	RemotesInit.GetEvent("QuestClaimRequest").OnServerEvent:Connect(function(player: Player, questId: any)
+	RemotesInit.GetEvent("QuestClaimRequest").OnServerEvent:Connect(function(player: Player, questId: unknown)
 		if typeof(questId) ~= "string" or #questId > 32 or not checkShopRateLimit(player) then
 			return
 		end
 		DataManager.EnsureDailyQuestsFresh(player)
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -493,12 +492,12 @@ function MonetizationService.Init()
 	end)
 
 	-- 2. Mua Gamepass & Developer Products Robux (Chặn mua trùng & mua lúc không hợp lệ trước khi bật bảng giá!)
-	RemotesInit.GetEvent("ShopPurchaseRequest").OnServerEvent:Connect(function(player: Player, kind: any, key: any)
+	RemotesInit.GetEvent("ShopPurchaseRequest").OnServerEvent:Connect(function(player: Player, kind: unknown, key: unknown)
 		if typeof(kind) ~= "string" or typeof(key) ~= "string" or not checkShopRateLimit(player) then
 			return
 		end
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 		local studioFree = MonetizationConfig.DEV_FREE_TEST_IN_STUDIO and RunService:IsStudio()
@@ -584,8 +583,14 @@ function MonetizationService.Init()
 
 	MarketplaceService.ProcessReceipt = function(receipt)
 		local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
+		if buyer and DataManager.IsLoading(buyer) then
+			local waitDeadline = os.clock() + 5.0
+			while DataManager.IsLoading(buyer) and buyer.Parent == Players and os.clock() < waitDeadline do
+				task.wait(0.1)
+			end
+		end
 		local buyerProf = if buyer then DataManager.GetProfile(buyer) else nil
-		if not buyer or not buyerProf then
+		if not buyer or buyer.Parent ~= Players or not buyerProf or not DataManager.IsReady(buyer) then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 

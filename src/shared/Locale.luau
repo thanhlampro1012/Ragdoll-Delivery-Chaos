@@ -4,10 +4,9 @@
 local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 
-local Shared = script.Parent :: Instance
-local GameConfig = require(Shared:WaitForChild("GameConfig"))
-local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
-local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+local GameConfig = require(script.Parent:WaitForChild("GameConfig"))
+local MonetizationConfig = require(script.Parent:WaitForChild("MonetizationConfig"))
+local RemotesInit = require(script.Parent:WaitForChild("RemotesInit"))
 
 local Locale = {}
 

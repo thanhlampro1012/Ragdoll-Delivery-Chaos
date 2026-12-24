@@ -758,10 +758,9 @@ return GameConfig
 local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 
-local Shared = script.Parent :: Instance
-local GameConfig = require(Shared:WaitForChild("GameConfig"))
-local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
-local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
+local GameConfig = require(script.Parent:WaitForChild("GameConfig"))
+local MonetizationConfig = require(script.Parent:WaitForChild("MonetizationConfig"))
+local RemotesInit = require(script.Parent:WaitForChild("RemotesInit"))
 
 local Locale = {}
 
@@ -1123,6 +1122,20 @@ local MonetizationConfig = {}
 
 MonetizationConfig.DEV_FREE_TEST_IN_STUDIO = true
 
+export type GamepassSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	Description: string,
+}
+
+export type ProductSpec = {
+	Id: number,
+	DisplayName: string,
+	PriceRobux: number,
+	RewardAction: string,
+}
+
 MonetizationConfig.GAMEPASSES = {
 	JetpackSavePass = {
 		Id = 0,
@@ -1142,7 +1155,7 @@ MonetizationConfig.GAMEPASSES = {
 		PriceRobux = 79,
 		Description = "Reduces hammer, wind & troll shove knockback by 40%.",
 	},
-}
+} :: { [string]: GamepassSpec }
 
 MonetizationConfig.PRODUCTS = {
 	TrollBananaPack = {
@@ -1163,7 +1176,7 @@ MonetizationConfig.PRODUCTS = {
 		PriceRobux = 49,
 		RewardAction = "AirLiftNextCheckpoint",
 	},
-}
+} :: { [string]: ProductSpec }
 
 return MonetizationConfig
 ]]></ProtectedString>
@@ -1400,11 +1413,34 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
 
 local CargoAndRopeService = {}
+
+export type DeliverySnapshot = {
+	Meters: number?,
+	TargetMeters: number?,
+	CargoId: string?,
+	CargoName: string?,
+	IntegrityPct: number?,
+	CarriersCount: number?,
+	CheckpointMeters: number?,
+	StageIndex: number?,
+	StageTitle: string?,
+	BaseReward: number?,
+	BombSeconds: number?,
+	BombArmed: boolean?,
+	ShieldSeconds: number?,
+	IsFinished: boolean?,
+	RunSeconds: number?,
+	RunTimerStarted: boolean?,
+	UsedAirLift: boolean?,
+	IsStormMode: boolean?,
+	ModifierId: string?,
+	ModifierTag: string?,
+	ModifierName: string?,
+}
 
 type TetherRecord = {
 	PlayerAtt: Attachment,
@@ -1623,8 +1659,9 @@ local function tryRescueTeammate(rescuer: Player, target: Player)
 	if unlockedGuardian then
 		DataManager.RequestSave(rescuer)
 	end
-	if onPlayerProgressChanged then
-		onPlayerProgressChanged(rescuer)
+	local progressCb = onPlayerProgressChanged
+	if progressCb then
+		progressCb(rescuer)
 	end
 	local shownCoins = math.floor(baseReward * DataManager.ComputeCoinMultiplier(rescuer))
 
@@ -2351,8 +2388,9 @@ function CargoAndRopeService.AirLiftToNextCheckpoint(): boolean
 		end
 		DataManager.UpdateBestMeters(plr, cpMeters)
 		local questDone = DataManager.UpdateDailyQuestProgress(plr, "Reach300M", cpMeters, true)
-		if onPlayerProgressChanged then
-			onPlayerProgressChanged(plr)
+		local progressCb = onPlayerProgressChanged
+		if progressCb then
+			progressCb(plr)
 		end
 		if questDone then
 			task.delay(2.6, function()
@@ -2448,12 +2486,13 @@ function CargoAndRopeService.ApplyHazardHit(knockVelocity: Vector3, damage: numb
 	CargoAndRopeService.ApplyDamageToCrate(damage)
 end
 
-function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any })
-	local crate = cratePart
+function CargoAndRopeService.Step(dt: number): (boolean, number, DeliverySnapshot)
+	local initialCrate = cratePart
 	local spec = GameConfig.CARGO_TYPES[cargoTypeIndex]
-	if not crate then
+	if not initialCrate then
 		return false, 0, {}
 	end
+	local crate: Part = initialCrate
 
 	local now = os.clock()
 
@@ -2482,10 +2521,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 					"BOOM! Time Bomb Cargo ran out of time!",
 					"BÙM! Kiện Hàng Bom Hẹn Giờ đã phát nổ vì hết giờ!"
 				)
-				crate = cratePart
-				if not crate then
+				local respawned = cratePart
+				if not respawned then
 					return false, 0, {}
 				end
+				crate = respawned
 			end
 		end
 	end
@@ -2509,10 +2549,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 			"CARGO FELL INTO THE CANYON!",
 			"KIỆN HÀNG ĐÃ RƠI XUỐNG VỰC ĐÈO!"
 		)
-		crate = cratePart
-		if not crate then
+		local respawned = cratePart
+		if not respawned then
 			return false, 0, {}
 		end
+		crate = respawned
 	elseif not deliveryFinished then
 		local offAllDecksX = math.abs(crate.Position.X) > 23.5
 		local stuckUnderDeck = (crate.Position.Y < -1.2) and (crate.AssemblyLinearVelocity.Magnitude < 2.5)
@@ -2524,10 +2565,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 					"CARGO STUCK OFF THE BRIDGE!",
 					"KIỆN HÀNG BỊ KẸT NGOÀI MÉP CẦU!"
 				)
-				crate = cratePart
-				if not crate then
+				local respawned = cratePart
+				if not respawned then
 					return false, 0, {}
 				end
+				crate = respawned
 			end
 		else
 			crateStuckTimer = 0
@@ -2702,10 +2744,11 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 		if cratePart ~= crate then
 			crateReplaced = true
 			validCarriers = 0
-			crate = cratePart
-			if not crate then
+			local respawned = cratePart
+			if not respawned then
 				return false, 0, {}
 			end
+			crate = respawned
 		end
 	end
 	if not crateReplaced then
@@ -2822,7 +2865,7 @@ function CargoAndRopeService.Step(dt: number): (boolean, number, { [string]: any
 		end
 	end
 
-	local snap = {
+	local snap: DeliverySnapshot = {
 		Meters = meters,
 		TargetMeters = GameConfig.TARGET_DISTANCE_M,
 		CargoId = spec.Id,
@@ -2849,10 +2892,11 @@ function CargoAndRopeService.NeedsCrateRepair(): boolean
 end
 
 function CargoAndRopeService.CanToggleStormMode(): boolean
-	if deliveryFinished or currentCheckpointIdx > 0 or not cratePart then
+	local crate = cratePart
+	if deliveryFinished or currentCheckpointIdx > 0 or not crate then
 		return false
 	end
-	local meters = math.clamp((4 - cratePart.Position.Z) / GameConfig.STUDS_PER_METER, 0, GameConfig.TARGET_DISTANCE_M)
+	local meters = math.clamp((4 - crate.Position.Z) / GameConfig.STUDS_PER_METER, 0, GameConfig.TARGET_DISTANCE_M)
 	return meters < GameConfig.STORM_MODE.MaxToggleMeters
 end
 
@@ -2918,7 +2962,23 @@ local function escapeRichText(str: string): string
 	return s
 end
 
-local function makePart(props: { [string]: any }): Part
+type PartProps = {
+	Name: string?,
+	Anchored: boolean?,
+	CanCollide: boolean?,
+	Material: Enum.Material?,
+	Color: Color3?,
+	Size: Vector3?,
+	CFrame: CFrame?,
+	Position: Vector3?,
+	Transparency: number?,
+	CastShadow: boolean?,
+	CanQuery: boolean?,
+	CanTouch: boolean?,
+	Parent: Instance?,
+}
+
+local function makePart(props: PartProps): Part
 	local p = Instance.new("Part")
 	p.Anchored = if props.Anchored ~= nil then props.Anchored else true
 	p.CanCollide = if props.CanCollide ~= nil then props.CanCollide else true
@@ -4698,6 +4758,7 @@ return CourseBuilder
 
 local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -4705,20 +4766,29 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 
-local ServerFolder = script.Parent :: Instance
-local AnalyticsTracker = require(ServerFolder:WaitForChild("AnalyticsTracker"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
 
 local DataManager = {}
 
+local IS_STUDIO = RunService:IsStudio()
 local DATASTORE_NAME = "RagdollDelivery_Data_v1"
+local DATA_SCHEMA_VERSION = 2
+local SESSION_LOCK_TTL_SEC = 300
 local MAX_SAVED_RECEIPTS = 50
+local CURRENT_JOB_ID = if #game.JobId > 0 then game.JobId else HttpService:GenerateGUID(false)
 
 local store: GlobalDataStore? = nil
 pcall(function()
 	store = DataStoreService:GetDataStore(DATASTORE_NAME)
 end)
 
+export type SessionLock = {
+	jobId: string,
+	lockedAt: number,
+}
+
 export type CarrierProfile = {
+	SessionLock: SessionLock?,
 	DeliveryCoins: number,
 	DeliveriesCompleted: number,
 	BestMeters: number,
@@ -4750,6 +4820,9 @@ export type CarrierProfile = {
 local profiles: { [Player]: CarrierProfile } = {}
 local savingInFlight: { [Player]: boolean } = {}
 local pendingSave: { [Player]: boolean } = {}
+local pendingRelease: { [Player]: boolean } = {}
+local loadingPlayers: { [Player]: boolean } = {}
+local lockOwned: { [Player]: boolean } = {}
 
 local function cloneBoolMap(src: { [string]: boolean }): { [string]: boolean }
 	local out: { [string]: boolean } = {}
@@ -4775,6 +4848,7 @@ end
 
 local function createDefaultProfile(loadedOk: boolean): CarrierProfile
 	return {
+		SessionLock = nil,
 		DeliveryCoins = 60,
 		DeliveriesCompleted = 0,
 		BestMeters = 0,
@@ -4840,16 +4914,46 @@ end
 function DataManager.LoadPlayer(player: Player): CarrierProfile?
 	local prof = createDefaultProfile(store == nil)
 	local key = "Carrier_" .. tostring(player.UserId)
+	loadingPlayers[player] = true
+	lockOwned[player] = false
 
 	if store then
-		local storeRef = store
+		local storeRef: GlobalDataStore = store
 		for _ = 1, 3 do
-			local ok, saved = pcall(function()
-				return storeRef:GetAsync(key)
+			local rawLoaded: unknown = nil
+			local lockBusy = false
+			local ok = pcall(function()
+				storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+					rawLoaded = nil
+					lockBusy = false
+					local nowSec = os.time()
+					local nextData: { [string]: unknown } = {}
+					if type(oldRaw) == "table" then
+						local oldTbl = oldRaw :: { [string]: unknown }
+						local oldLock = oldTbl.SessionLock
+						if type(oldLock) == "table" then
+							local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+							local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+							local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+							if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+								lockBusy = true
+								return nil
+							end
+						end
+						nextData = table.clone(oldTbl)
+						rawLoaded = oldRaw
+					end
+					nextData.SchemaVersion = DATA_SCHEMA_VERSION
+					nextData.SessionLock = { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
+					return nextData
+				end)
 			end)
-			if ok then
+			if ok and not lockBusy then
 				prof.LoadedFromStore = true
-				if type(saved) == "table" then
+				lockOwned[player] = true
+				prof.SessionLock = { jobId = CURRENT_JOB_ID, lockedAt = os.time() }
+				if type(rawLoaded) == "table" then
+					local saved = rawLoaded :: { [string]: unknown }
 					prof.DeliveryCoins = tonumber(saved.DeliveryCoins) or prof.DeliveryCoins
 					prof.DeliveriesCompleted = tonumber(saved.DeliveriesCompleted) or 0
 					prof.BestMeters = math.clamp(math.floor(tonumber(saved.BestMeters) or 0), 0, GameConfig.TARGET_DISTANCE_M)
@@ -4875,7 +4979,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						prof.HasHeavyHelmet = true
 					end
 					if type(saved.UnlockedRopeSkins) == "table" then
-						for skinId, owned in pairs(saved.UnlockedRopeSkins) do
+						for skinId, owned in pairs(saved.UnlockedRopeSkins :: { [unknown]: unknown }) do
 							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
 								prof.UnlockedRopeSkins[skinId] = true
 							end
@@ -4894,7 +4998,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						prof.EquippedRopeSkin = "GoldenVIP"
 					end
 					if type(saved.UnlockedTrails) == "table" then
-						for trailId, owned in pairs(saved.UnlockedTrails) do
+						for trailId, owned in pairs(saved.UnlockedTrails :: { [unknown]: unknown }) do
 							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
 								prof.UnlockedTrails[trailId] = true
 							end
@@ -4906,14 +5010,14 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						end
 					end
 					if type(saved.RedeemedCodes) == "table" then
-						for codeKey, redeemed in pairs(saved.RedeemedCodes) do
+						for codeKey, redeemed in pairs(saved.RedeemedCodes :: { [unknown]: unknown }) do
 							if type(codeKey) == "string" and redeemed == true then
 								prof.RedeemedCodes[codeKey] = true
 							end
 						end
 					end
 					if type(saved.LoggedOnboardingSteps) == "table" then
-						for stepKey, logged in pairs(saved.LoggedOnboardingSteps) do
+						for stepKey, logged in pairs(saved.LoggedOnboardingSteps :: { [unknown]: unknown }) do
 							if type(stepKey) == "string" and logged == true then
 								prof.LoggedOnboardingSteps[stepKey] = true
 							end
@@ -4924,7 +5028,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 					if savedDay == today then
 						prof.DailyQuestDay = today
 						if type(saved.DailyQuestProgress) == "table" then
-							for qId, val in pairs(saved.DailyQuestProgress) do
+							for qId, val in pairs(saved.DailyQuestProgress :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil then
 									local numVal = tonumber(val)
 									if numVal and numVal > 0 then
@@ -4934,7 +5038,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 							end
 						end
 						if type(saved.DailyQuestClaimed) == "table" then
-							for qId, claimed in pairs(saved.DailyQuestClaimed) do
+							for qId, claimed in pairs(saved.DailyQuestClaimed :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil and claimed == true then
 									prof.DailyQuestClaimed[qId] = true
 								end
@@ -4945,14 +5049,14 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 					prof.LastLoginClaimDay = math.max(0, math.floor(tonumber(saved.LastLoginClaimDay) or 0))
 					prof.RescuesCompleted = math.max(0, math.floor(tonumber(saved.RescuesCompleted) or 0))
 					if type(saved.UnlockedAchievements) == "table" then
-						for achId, unlocked in pairs(saved.UnlockedAchievements) do
+						for achId, unlocked in pairs(saved.UnlockedAchievements :: { [unknown]: unknown }) do
 							if type(achId) == "string" and GameConfig.ACHIEVEMENTS[achId] ~= nil and unlocked == true then
 								prof.UnlockedAchievements[achId] = true
 							end
 						end
 					end
 					if type(saved.ProcessedReceipts) == "table" then
-						for _, rId in ipairs(saved.ProcessedReceipts) do
+						for _, rId in ipairs(saved.ProcessedReceipts :: { unknown }) do
 							if type(rId) == "string" then
 								table.insert(prof.ProcessedReceipts, rId)
 							end
@@ -4965,7 +5069,33 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 		end
 	end
 
+	loadingPlayers[player] = nil
+
 	if player.Parent ~= Players then
+		if lockOwned[player] and store then
+			local storeRef = store :: GlobalDataStore
+			task.spawn(function()
+				pcall(function()
+					storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+						if type(oldRaw) ~= "table" then
+							return nil
+						end
+						local oldTbl = oldRaw :: { [string]: unknown }
+						local oldLock = oldTbl.SessionLock
+						if type(oldLock) == "table" then
+							local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+							if lockTbl.jobId == CURRENT_JOB_ID then
+								local nextTbl = table.clone(oldTbl)
+								nextTbl.SessionLock = nil
+								return nextTbl
+							end
+						end
+						return nil
+					end)
+				end)
+			end)
+		end
+		lockOwned[player] = nil
 		return nil
 	end
 
@@ -4974,17 +5104,25 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 	return prof
 end
 
-function DataManager.SavePlayer(player: Player): boolean
+function DataManager.IsLoading(player: Player): boolean
+	return loadingPlayers[player] == true
+end
+
+function DataManager.IsReady(player: Player): boolean
+	return profiles[player] ~= nil and (lockOwned[player] == true or IS_STUDIO)
+end
+
+function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 	local prof = profiles[player]
 	if not prof or not store then
 		return true
 	end
-	if not prof.LoadedFromStore then
-		warn("[DataManager] Bo qua UpdateAsync cho " .. player.Name .. " vi GetAsync chua thanh cong.")
+	if not prof.LoadedFromStore or not lockOwned[player] then
+		warn("[DataManager] Bo qua UpdateAsync cho " .. player.Name .. " vi chua giu SessionLock.")
 		return false
 	end
 
-	local storeRef = store
+	local storeRef = store :: GlobalDataStore
 	local key = "Carrier_" .. tostring(player.UserId)
 	local payload = {
 		DeliveryCoins = prof.DeliveryCoins,
@@ -5014,10 +5152,15 @@ function DataManager.SavePlayer(player: Player): boolean
 		ProcessedReceipts = cloneStringList(prof.ProcessedReceipts),
 	}
 
+	local lockStolen = false
 	for _ = 1, 3 do
 		local ok = pcall(function()
-			storeRef:UpdateAsync(key, function(oldRaw: any): any
-				local merged = {
+			storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+				lockStolen = false
+				local nowSec = os.time()
+				local merged: { [string]: unknown } = {
+					SchemaVersion = DATA_SCHEMA_VERSION,
+					SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec },
 					DeliveryCoins = payload.DeliveryCoins,
 					DeliveriesCompleted = payload.DeliveriesCompleted,
 					BestMeters = payload.BestMeters,
@@ -5046,112 +5189,144 @@ function DataManager.SavePlayer(player: Player): boolean
 				}
 
 				if type(oldRaw) == "table" then
+					local oldData = oldRaw :: { [string]: unknown }
+					local oldLock = oldData.SessionLock
+					if type(oldLock) == "table" then
+						local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+						local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+						local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+						if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+							lockStolen = true
+							return nil
+						end
+					end
+
 					merged.DeliveriesCompleted = math.max(
-						merged.DeliveriesCompleted,
-						math.max(0, math.floor(tonumber(oldRaw.DeliveriesCompleted) or 0))
+						payload.DeliveriesCompleted,
+						math.max(0, math.floor(tonumber(oldData.DeliveriesCompleted) or 0))
 					)
 					merged.BestMeters = math.max(
-						merged.BestMeters,
-						math.max(0, math.floor(tonumber(oldRaw.BestMeters) or 0))
+						payload.BestMeters,
+						math.max(0, math.floor(tonumber(oldData.BestMeters) or 0))
 					)
 					merged.RescuesCompleted = math.max(
-						merged.RescuesCompleted,
-						math.max(0, math.floor(tonumber(oldRaw.RescuesCompleted) or 0))
+						payload.RescuesCompleted,
+						math.max(0, math.floor(tonumber(oldData.RescuesCompleted) or 0))
 					)
 
-					local oldBestRun = tonumber(oldRaw.BestRunSeconds) or 0
-					if oldBestRun >= 15 and (merged.BestRunSeconds <= 0 or oldBestRun < merged.BestRunSeconds) then
+					local curBestRun = payload.BestRunSeconds
+					local oldBestRun = tonumber(oldData.BestRunSeconds) or 0
+					if oldBestRun >= 15 and (curBestRun <= 0 or oldBestRun < curBestRun) then
 						merged.BestRunSeconds = math.floor(oldBestRun * 10 + 0.5) / 10
 					end
 
-					merged.HasMagnetGloves = merged.HasMagnetGloves or oldRaw.HasMagnetGloves == true
-					merged.HasSpikedBoots = merged.HasSpikedBoots or oldRaw.HasSpikedBoots == true
-					merged.HasLuckyCharm = merged.HasLuckyCharm or oldRaw.HasLuckyCharm == true
-					merged.HasJetpackPass = merged.HasJetpackPass or oldRaw.HasJetpackPass == true
-					merged.HasGoldenVIP = merged.HasGoldenVIP or oldRaw.HasGoldenVIP == true
-					merged.HasHeavyHelmet = merged.HasHeavyHelmet or oldRaw.HasHeavyHelmet == true
+					merged.HasMagnetGloves = payload.HasMagnetGloves or oldData.HasMagnetGloves == true
+					merged.HasSpikedBoots = payload.HasSpikedBoots or oldData.HasSpikedBoots == true
+					merged.HasLuckyCharm = payload.HasLuckyCharm or oldData.HasLuckyCharm == true
+					merged.HasJetpackPass = payload.HasJetpackPass or oldData.HasJetpackPass == true
+					merged.HasGoldenVIP = payload.HasGoldenVIP or oldData.HasGoldenVIP == true
+					merged.HasHeavyHelmet = payload.HasHeavyHelmet or oldData.HasHeavyHelmet == true
 
-					if type(oldRaw.UnlockedRopeSkins) == "table" then
-						for skinId, owned in pairs(oldRaw.UnlockedRopeSkins) do
+					local mergedRopeSkins = cloneBoolMap(payload.UnlockedRopeSkins)
+					if type(oldData.UnlockedRopeSkins) == "table" then
+						for skinId, owned in pairs(oldData.UnlockedRopeSkins :: { [unknown]: unknown }) do
 							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
-								merged.UnlockedRopeSkins[skinId] = true
+								mergedRopeSkins[skinId] = true
 							end
 						end
 					end
-					if type(oldRaw.UnlockedTrails) == "table" then
-						for trailId, owned in pairs(oldRaw.UnlockedTrails) do
-							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
-								merged.UnlockedTrails[trailId] = true
-							end
-						end
-					end
-					if type(oldRaw.RedeemedCodes) == "table" then
-						for codeKey, redeemed in pairs(oldRaw.RedeemedCodes) do
-							if type(codeKey) == "string" and redeemed == true then
-								merged.RedeemedCodes[codeKey] = true
-							end
-						end
-					end
-					if type(oldRaw.LoggedOnboardingSteps) == "table" then
-						for stepKey, logged in pairs(oldRaw.LoggedOnboardingSteps) do
-							if type(stepKey) == "string" and logged == true then
-								merged.LoggedOnboardingSteps[stepKey] = true
-							end
-						end
-					end
-					if type(oldRaw.UnlockedAchievements) == "table" then
-						for achId, unlocked in pairs(oldRaw.UnlockedAchievements) do
-							if type(achId) == "string" and unlocked == true and GameConfig.ACHIEVEMENTS[achId] ~= nil then
-								merged.UnlockedAchievements[achId] = true
-							end
-						end
-					end
+					merged.UnlockedRopeSkins = mergedRopeSkins
 
-					local oldQuestDay = math.max(0, math.floor(tonumber(oldRaw.DailyQuestDay) or 0))
-					if oldQuestDay == merged.DailyQuestDay then
-						if type(oldRaw.DailyQuestProgress) == "table" then
-							for qId, val in pairs(oldRaw.DailyQuestProgress) do
+					local mergedTrails = cloneBoolMap(payload.UnlockedTrails)
+					if type(oldData.UnlockedTrails) == "table" then
+						for trailId, owned in pairs(oldData.UnlockedTrails :: { [unknown]: unknown }) do
+							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
+								mergedTrails[trailId] = true
+							end
+						end
+					end
+					merged.UnlockedTrails = mergedTrails
+
+					local mergedCodes = cloneBoolMap(payload.RedeemedCodes)
+					if type(oldData.RedeemedCodes) == "table" then
+						for codeKey, redeemed in pairs(oldData.RedeemedCodes :: { [unknown]: unknown }) do
+							if type(codeKey) == "string" and redeemed == true then
+								mergedCodes[codeKey] = true
+							end
+						end
+					end
+					merged.RedeemedCodes = mergedCodes
+
+					local mergedSteps = cloneBoolMap(payload.LoggedOnboardingSteps)
+					if type(oldData.LoggedOnboardingSteps) == "table" then
+						for stepKey, logged in pairs(oldData.LoggedOnboardingSteps :: { [unknown]: unknown }) do
+							if type(stepKey) == "string" and logged == true then
+								mergedSteps[stepKey] = true
+							end
+						end
+					end
+					merged.LoggedOnboardingSteps = mergedSteps
+
+					local mergedAchs = cloneBoolMap(payload.UnlockedAchievements)
+					if type(oldData.UnlockedAchievements) == "table" then
+						for achId, unlocked in pairs(oldData.UnlockedAchievements :: { [unknown]: unknown }) do
+							if type(achId) == "string" and unlocked == true and GameConfig.ACHIEVEMENTS[achId] ~= nil then
+								mergedAchs[achId] = true
+							end
+						end
+					end
+					merged.UnlockedAchievements = mergedAchs
+
+					local oldQuestDay = math.max(0, math.floor(tonumber(oldData.DailyQuestDay) or 0))
+					if oldQuestDay == payload.DailyQuestDay then
+						local mergedQProg = cloneNumMap(payload.DailyQuestProgress)
+						if type(oldData.DailyQuestProgress) == "table" then
+							for qId, val in pairs(oldData.DailyQuestProgress :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil then
 									local oldNum = math.min(
 										GameConfig.DAILY_QUESTS[qId].Target,
 										math.max(0, math.floor(tonumber(val) or 0))
 									)
-									local curNum = merged.DailyQuestProgress[qId] or 0
+									local curNum = mergedQProg[qId] or 0
 									if oldNum > curNum then
-										merged.DailyQuestProgress[qId] = oldNum
+										mergedQProg[qId] = oldNum
 									end
 								end
 							end
 						end
-						if type(oldRaw.DailyQuestClaimed) == "table" then
-							for qId, claimed in pairs(oldRaw.DailyQuestClaimed) do
+						merged.DailyQuestProgress = mergedQProg
+
+						local mergedQClaim = cloneBoolMap(payload.DailyQuestClaimed)
+						if type(oldData.DailyQuestClaimed) == "table" then
+							for qId, claimed in pairs(oldData.DailyQuestClaimed :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil and claimed == true then
-									merged.DailyQuestClaimed[qId] = true
+									mergedQClaim[qId] = true
 								end
 							end
 						end
+						merged.DailyQuestClaimed = mergedQClaim
 					end
 
-					local oldLoginDay = math.max(0, math.floor(tonumber(oldRaw.LastLoginClaimDay) or 0))
-					if oldLoginDay > merged.LastLoginClaimDay then
+					local oldLoginDay = math.max(0, math.floor(tonumber(oldData.LastLoginClaimDay) or 0))
+					if oldLoginDay > payload.LastLoginClaimDay then
 						merged.LastLoginClaimDay = oldLoginDay
 						merged.LoginStreak = math.clamp(
-							math.floor(tonumber(oldRaw.LoginStreak) or merged.LoginStreak),
+							math.floor(tonumber(oldData.LoginStreak) or payload.LoginStreak),
 							0,
 							#GameConfig.DAILY_LOGIN_REWARDS
 						)
 					end
 
-					if type(oldRaw.ProcessedReceipts) == "table" then
+					if type(oldData.ProcessedReceipts) == "table" then
 						local combined: { string } = {}
 						local seen: { [string]: boolean } = {}
-						for _, rId in ipairs(oldRaw.ProcessedReceipts) do
+						for _, rId in ipairs(oldData.ProcessedReceipts :: { unknown }) do
 							if type(rId) == "string" and not seen[rId] then
 								seen[rId] = true
 								table.insert(combined, rId)
 							end
 						end
-						for _, rId in ipairs(merged.ProcessedReceipts) do
+						for _, rId in ipairs(payload.ProcessedReceipts) do
 							if not seen[rId] then
 								seen[rId] = true
 								table.insert(combined, rId)
@@ -5167,7 +5342,15 @@ function DataManager.SavePlayer(player: Player): boolean
 				return merged
 			end)
 		end)
+		if lockStolen then
+			lockOwned[player] = false
+			return false
+		end
 		if ok then
+			if releaseLock == true then
+				lockOwned[player] = false
+				prof.SessionLock = nil
+			end
 			return true
 		end
 		task.wait(0.4)
@@ -5188,7 +5371,7 @@ function DataManager.RequestSave(player: Player)
 	task.spawn(function()
 		repeat
 			pendingSave[player] = nil
-			DataManager.SavePlayer(player)
+			DataManager.SavePlayer(player, false)
 		until not pendingSave[player] or not profiles[player]
 		savingInFlight[player] = nil
 		pendingSave[player] = nil
@@ -5302,7 +5485,7 @@ function DataManager.UnlockAchievement(player: Player, achId: string): boolean
 		local badgeId = spec.RobloxBadgeId
 		task.spawn(function()
 			pcall(function()
-				BadgeService:AwardBadge(userId, badgeId)
+				BadgeService:AwardBadgeAsync(userId, badgeId)
 			end)
 		end)
 	end
@@ -5429,10 +5612,13 @@ end
 
 function DataManager.CleanupPlayer(player: Player)
 	pendingSave[player] = nil
-	DataManager.SavePlayer(player)
+	DataManager.SavePlayer(player, true)
 	profiles[player] = nil
 	savingInFlight[player] = nil
 	pendingSave[player] = nil
+	pendingRelease[player] = nil
+	loadingPlayers[player] = nil
+	lockOwned[player] = nil
 end
 
 function DataManager.Init()
@@ -5440,7 +5626,7 @@ function DataManager.Init()
 		while true do
 			task.wait(120)
 			for _, plr in ipairs(Players:GetPlayers()) do
-				task.spawn(DataManager.SavePlayer, plr)
+				task.spawn(DataManager.SavePlayer, plr, false)
 			end
 		end
 	end)
@@ -5450,7 +5636,7 @@ function DataManager.Init()
 		local remaining = #list
 		for _, plr in ipairs(list) do
 			task.spawn(function()
-				DataManager.SavePlayer(plr)
+				DataManager.SavePlayer(plr, true)
 				remaining -= 1
 			end)
 		end
@@ -5483,10 +5669,9 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
-local CargoAndRopeService = require(ServerFolder:WaitForChild("CargoAndRopeService"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
+local CargoAndRopeService = require(script.Parent:WaitForChild("CargoAndRopeService"))
 
 local HazardDirector = {}
 
@@ -6282,14 +6467,13 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local AnalyticsTracker = require(ServerFolder:WaitForChild("AnalyticsTracker"))
-local CourseBuilder = require(ServerFolder:WaitForChild("CourseBuilder"))
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
-local CargoAndRopeService = require(ServerFolder:WaitForChild("CargoAndRopeService"))
-local HazardDirector = require(ServerFolder:WaitForChild("HazardDirector"))
-local MonetizationService = require(ServerFolder:WaitForChild("MonetizationService"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
+local CourseBuilder = require(script.Parent:WaitForChild("CourseBuilder"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
+local CargoAndRopeService = require(script.Parent:WaitForChild("CargoAndRopeService"))
+local HazardDirector = require(script.Parent:WaitForChild("HazardDirector"))
+local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
 
 -- 1. Khởi tạo Bản đồ 500M, Dịch vụ & Kiện Hàng đầu tiên
 Players.RespawnTime = 2.5
@@ -6406,7 +6590,7 @@ local function refreshDepotLeaderboard()
 		end
 	end
 
-	table.sort(entries, function(a, b)
+	table.sort(entries, function(a: CourseBuilder.LeaderboardEntry, b: CourseBuilder.LeaderboardEntry): boolean
 		if a.DeliveriesCompleted ~= b.DeliveriesCompleted then
 			return a.DeliveriesCompleted > b.DeliveriesCompleted
 		end
@@ -6441,7 +6625,7 @@ local lastActionClock: { [Player]: number } = {}
 local lastSyncReqClock: { [Player]: number } = {}
 local lastLangClock: { [Player]: number } = {}
 
-RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(player: Player, action: any)
+RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(player: Player, action: unknown)
 	if typeof(action) ~= "string" or #action > 32 then
 		return
 	end
@@ -6775,10 +6959,9 @@ local Locale = require(Shared:WaitForChild("Locale"))
 local MonetizationConfig = require(Shared:WaitForChild("MonetizationConfig"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
-local CargoAndRopeService = require(ServerFolder:WaitForChild("CargoAndRopeService"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
+local CargoAndRopeService = require(script.Parent:WaitForChild("CargoAndRopeService"))
 
 local MonetizationService = {}
 
@@ -6937,13 +7120,13 @@ end
 
 function MonetizationService.Init()
 	-- 1. Mua nâng cấp F2P bằng Xu Giao Hàng
-	RemotesInit.GetEvent("BuyUpgradeRequest").OnServerEvent:Connect(function(player: Player, upgId: any)
+	RemotesInit.GetEvent("BuyUpgradeRequest").OnServerEvent:Connect(function(player: Player, upgId: unknown)
 		if typeof(upgId) ~= "string" or not checkShopRateLimit(player) then
 			return
 		end
 		local spec = GameConfig.UPGRADES[upgId]
 		local prof = DataManager.GetProfile(player)
-		if not spec or not prof then
+		if not spec or not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -7002,12 +7185,12 @@ function MonetizationService.Init()
 	end)
 
 	-- 1B. Mở khóa & Trang bị Hiệu Ứng Dây Thừng & Vệt Chạy 3D Cá Nhân (F2P Xu Giao Hàng + Dây Vàng VIP)
-	RemotesInit.GetEvent("RopeSkinRequest").OnServerEvent:Connect(function(player: Player, skinId: any)
+	RemotesInit.GetEvent("RopeSkinRequest").OnServerEvent:Connect(function(player: Player, skinId: unknown)
 		if typeof(skinId) ~= "string" or #skinId > 40 or not checkShopRateLimit(player) then
 			return
 		end
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -7114,12 +7297,12 @@ function MonetizationService.Init()
 	end)
 
 	-- 1C. Nhập Giftcode Cộng Đồng (Kiểm tra hợp lệ trên Server & lưu RedeemedCodes chống nhập trùng)
-	RemotesInit.GetEvent("RedeemCodeRequest").OnServerEvent:Connect(function(player: Player, rawCode: any)
+	RemotesInit.GetEvent("RedeemCodeRequest").OnServerEvent:Connect(function(player: Player, rawCode: unknown)
 		if typeof(rawCode) ~= "string" or #rawCode > 32 or not checkShopRateLimit(player) then
 			return
 		end
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -7174,13 +7357,13 @@ function MonetizationService.Init()
 	end)
 
 	-- 1D. Nhận thưởng Nhiệm Vụ Hàng Ngày & Quà Điểm Danh 7 Ngày (Xác thực hoàn toàn trên Server)
-	RemotesInit.GetEvent("QuestClaimRequest").OnServerEvent:Connect(function(player: Player, questId: any)
+	RemotesInit.GetEvent("QuestClaimRequest").OnServerEvent:Connect(function(player: Player, questId: unknown)
 		if typeof(questId) ~= "string" or #questId > 32 or not checkShopRateLimit(player) then
 			return
 		end
 		DataManager.EnsureDailyQuestsFresh(player)
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 
@@ -7253,12 +7436,12 @@ function MonetizationService.Init()
 	end)
 
 	-- 2. Mua Gamepass & Developer Products Robux (Chặn mua trùng & mua lúc không hợp lệ trước khi bật bảng giá!)
-	RemotesInit.GetEvent("ShopPurchaseRequest").OnServerEvent:Connect(function(player: Player, kind: any, key: any)
+	RemotesInit.GetEvent("ShopPurchaseRequest").OnServerEvent:Connect(function(player: Player, kind: unknown, key: unknown)
 		if typeof(kind) ~= "string" or typeof(key) ~= "string" or not checkShopRateLimit(player) then
 			return
 		end
 		local prof = DataManager.GetProfile(player)
-		if not prof then
+		if not prof or not DataManager.IsReady(player) then
 			return
 		end
 		local studioFree = MonetizationConfig.DEV_FREE_TEST_IN_STUDIO and RunService:IsStudio()
@@ -7344,8 +7527,14 @@ function MonetizationService.Init()
 
 	MarketplaceService.ProcessReceipt = function(receipt)
 		local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
+		if buyer and DataManager.IsLoading(buyer) then
+			local waitDeadline = os.clock() + 5.0
+			while DataManager.IsLoading(buyer) and buyer.Parent == Players and os.clock() < waitDeadline do
+				task.wait(0.1)
+			end
+		end
 		local buyerProf = if buyer then DataManager.GetProfile(buyer) else nil
-		if not buyer or not buyerProf then
+		if not buyer or buyer.Parent ~= Players or not buyerProf or not DataManager.IsReady(buyer) then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 
@@ -7410,8 +7599,7 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local RagdollManager = {}
 
@@ -8466,7 +8654,7 @@ local function addCorner(obj: GuiObject, r: number)
 	c.Parent = obj
 end
 
-local function clampAutoText(lbl: TextLabel, minSz: number, maxSz: number)
+local function clampAutoText(lbl: TextLabel | TextButton, minSz: number, maxSz: number)
 	lbl.TextScaled = true
 	local c = Instance.new("UITextSizeConstraint")
 	c.MinTextSize = minSz
@@ -9104,7 +9292,9 @@ local function addRow(txt: string, bg: Color3, cb: () -> ()): TextButton
 	b.ZIndex = 10
 	b.Parent = scroll
 	addCorner(b, 8)
-	b.Activated:Connect(cb)
+	b.Activated:Connect(function()
+		cb()
+	end)
 	return b
 end
 
@@ -9799,7 +9989,9 @@ local function dismissOnboardingGuide()
 	onboardingCard.Visible = false
 end
 
-btnStartGuide.Activated:Connect(dismissOnboardingGuide)
+btnStartGuide.Activated:Connect(function()
+	dismissOnboardingGuide()
+end)
 
 -- 5. Nút bấm & Phím tắt PC
 local actionRemote = RemotesInit.GetEvent("CarrierActionRequest")
@@ -9991,7 +10183,7 @@ end)
 
 -- 6. Đồng bộ dữ liệu từ Server & Polling dự phòng từ leaderstats
 local lastKnownCoins = 60
-local lastPerksPayload: { [string]: any }? = nil
+local lastPerksPayload: { [string]: unknown }? = nil
 
 local function syncCoinsLabel(val: number)
 	lastKnownCoins = val
@@ -10081,7 +10273,7 @@ local cachedTrollCharges: number? = nil
 local trollReadyAtClock = 0
 local hasJetpackOwned = false
 
-local function applyPerksToUi(perks: { [string]: any })
+local function applyPerksToUi(perks: { [string]: unknown })
 	hasJetpackOwned = perks.HasJetpack == true
 	local charges = tonumber(perks.TrollCharges) or 0
 	if cachedTrollCharges ~= nil and charges < cachedTrollCharges then
@@ -10117,7 +10309,9 @@ local function applyPerksToUi(perks: { [string]: any })
 		else L("[PASS] Heavy Safety Helmet (-40% Hammer Knockback)", "[PASS] Mũ Bảo Hộ Chống Văng (-40% Lực Hất Búa Đập)")
 
 	-- Đồng bộ trạng thái Bộ Sưu Tập Hiệu Ứng Dây Thừng cá nhân (Mở khóa / Trang bị / Đang dùng)
-	local unlockedMap = if typeof(perks.UnlockedRopeSkins) == "table" then perks.UnlockedRopeSkins else {}
+	local unlockedMap: { [string]: unknown } = if typeof(perks.UnlockedRopeSkins) == "table"
+		then (perks.UnlockedRopeSkins :: { [string]: unknown })
+		else {}
 	local equippedSkin = if typeof(perks.EquippedRopeSkin) == "string" then perks.EquippedRopeSkin else "Default"
 	local hasVIP = perks.HasVIP == true
 
@@ -10142,7 +10336,9 @@ local function applyPerksToUi(perks: { [string]: any })
 	end
 
 	-- Đồng bộ trạng thái Kho Vệt Chạy 3D Cá Nhân (Carrier Trails)
-	local unlockedTrailMap = if typeof(perks.UnlockedTrails) == "table" then perks.UnlockedTrails else {}
+	local unlockedTrailMap: { [string]: unknown } = if typeof(perks.UnlockedTrails) == "table"
+		then (perks.UnlockedTrails :: { [string]: unknown })
+		else {}
 	local equippedTrail = if typeof(perks.EquippedTrail) == "string" then perks.EquippedTrail else "None"
 	for _, trailId in ipairs(GameConfig.CARRIER_TRAIL_ORDER) do
 		local tBtn = trailButtons[trailId]
@@ -10161,8 +10357,12 @@ local function applyPerksToUi(perks: { [string]: any })
 	end
 
 	-- Đồng bộ tiến độ & trạng thái nhận thưởng Nhiệm Vụ Hàng Ngày
-	local qProgMap = if typeof(perks.DailyQuestProgress) == "table" then perks.DailyQuestProgress else {}
-	local qClaimMap = if typeof(perks.DailyQuestClaimed) == "table" then perks.DailyQuestClaimed else {}
+	local qProgMap: { [string]: unknown } = if typeof(perks.DailyQuestProgress) == "table"
+		then (perks.DailyQuestProgress :: { [string]: unknown })
+		else {}
+	local qClaimMap: { [string]: unknown } = if typeof(perks.DailyQuestClaimed) == "table"
+		then (perks.DailyQuestClaimed :: { [string]: unknown })
+		else {}
 	local claimableCount = 0
 	local claimedCount = 0
 
@@ -10246,7 +10446,9 @@ local function applyPerksToUi(perks: { [string]: any })
 	end
 
 	-- Đồng bộ trạng thái Thành Tích & Huy Hiệu Vĩnh Viễn
-	local achMap = if typeof(perks.UnlockedAchievements) == "table" then perks.UnlockedAchievements else {}
+	local achMap: { [string]: unknown } = if typeof(perks.UnlockedAchievements) == "table"
+		then (perks.UnlockedAchievements :: { [string]: unknown })
+		else {}
 	local rescuesDone = tonumber(perks.RescuesCompleted) or 0
 	for _, achId in ipairs(GameConfig.ACHIEVEMENT_ORDER) do
 		local aRow = achievementRowUIs[achId]
@@ -10315,12 +10517,12 @@ end)
 
 applyStaticLocalization()
 
-RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { [string]: any })
+RemotesInit.GetEvent("PlayerPerksSync").OnClientEvent:Connect(function(perks: { [string]: unknown })
 	lastPerksPayload = perks
 	applyPerksToUi(perks)
 end)
 
-RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: any })
+RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap: { [string]: unknown })
 	local isStorm = snap.IsStormMode == true
 	if isStorm ~= isStormAmbient then
 		isStormAmbient = isStorm
@@ -10340,17 +10542,21 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	local timerSuffix = if snap.RunTimerStarted == true or runSec > 0
 		then "  |  " .. formatRunClock(runSec, false)
 		else ""
+	local metersVal = tonumber(snap.Meters) or 0
+	local targetM = math.max(1, tonumber(snap.TargetMeters) or 500)
+	local integrityPct = tonumber(snap.IntegrityPct) or 0
+	local carriersCount = tonumber(snap.CarriersCount) or 0
+	local cpMeters = tonumber(snap.CheckpointMeters) or 0
 	local stageIdx = tonumber(snap.StageIndex) or 1
 	local stageText = Locale.StageTitle(stageIdx, currentLang)
-	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(snap.Meters), snap.TargetMeters, stageText, timerSuffix)
+	headerLbl.Text = string.format("%s%d / %dM  |  %s%s", modePrefix, math.floor(metersVal), targetM, stageText, timerSuffix)
 	topStroke.Color = if isStorm
 		then Color3.fromRGB(225, 95, 255)
 		elseif modSpec and modId ~= "Normal" then modSpec.Color
 		else Color3.fromRGB(245, 185, 65)
 
 	-- Cập nhật thanh Mini-Map 5 chặng & 5 chốt Checkpoint
-	local targetM = math.max(1, tonumber(snap.TargetMeters) or 500)
-	local ratio = math.clamp((tonumber(snap.Meters) or 0) / targetM, 0, 1)
+	local ratio = math.clamp(metersVal / targetM, 0, 1)
 	routeFill.Size = UDim2.fromScale(ratio, 1)
 	routeFill.BackgroundColor3 = if isStorm then Color3.fromRGB(225, 95, 255) else Color3.fromRGB(75, 215, 255)
 	cratePin.Position = UDim2.new(ratio, 0, 0.5, 0)
@@ -10366,7 +10572,6 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 		playerPin.Visible = false
 	end
 
-	local cpMeters = tonumber(snap.CheckpointMeters) or 0
 	local finished = snap.IsFinished == true
 	for cpIdx = 1, 5 do
 		local dot = cpDotList[cpIdx]
@@ -10381,24 +10586,24 @@ RemotesInit.GetEvent("DeliveryStateUpdate").OnClientEvent:Connect(function(snap:
 	local bombSec = tonumber(snap.BombSeconds)
 	local shieldSec = tonumber(snap.ShieldSeconds) or 0
 	if finished then
-		crateIntegrityLbl.Text = string.format(L("DELIVERED! (%d%%)", "VỀ ĐÍCH! (%d%%)"), snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("DELIVERED! (%d%%)", "VỀ ĐÍCH! (%d%%)"), integrityPct)
 		crateIntegrityLbl.TextColor3 = Color3.fromRGB(95, 250, 145)
 	elseif shieldSec > 0 then
-		crateIntegrityLbl.Text = string.format(L("SHIELD: %ds | %d%%", "KHIÊN: %ds | %d%%"), shieldSec, snap.IntegrityPct)
+		crateIntegrityLbl.Text = string.format(L("SHIELD: %ds | %d%%", "KHIÊN: %ds | %d%%"), shieldSec, integrityPct)
 		crateIntegrityLbl.TextColor3 = Color3.fromRGB(95, 245, 255)
 	elseif bombSec ~= nil then
 		local urgentBomb = snap.BombArmed == true and bombSec <= 10
-		crateIntegrityLbl.Text = string.format(L("BOMB: %ds | %d%%", "BOM: %ds | %d%%"), bombSec, snap.IntegrityPct)
-		crateIntegrityLbl.TextColor3 = if urgentBomb or snap.IntegrityPct <= 30
+		crateIntegrityLbl.Text = string.format(L("BOMB: %ds | %d%%", "BOM: %ds | %d%%"), bombSec, integrityPct)
+		crateIntegrityLbl.TextColor3 = if urgentBomb or integrityPct <= 30
 			then Color3.fromRGB(255, 80, 80)
 			else Color3.fromRGB(255, 185, 115)
 	else
-		crateIntegrityLbl.Text = string.format(L("CRATE: %d%%", "THÙNG: %d%%"), snap.IntegrityPct)
-		crateIntegrityLbl.TextColor3 = if snap.IntegrityPct <= 30
+		crateIntegrityLbl.Text = string.format(L("CRATE: %d%%", "THÙNG: %d%%"), integrityPct)
+		crateIntegrityLbl.TextColor3 = if integrityPct <= 30
 			then Color3.fromRGB(255, 80, 80)
 			else Color3.fromRGB(115, 240, 150)
 	end
-	crewBonusLbl.Text = string.format(L("CREW: %d/4 (CP: %dM)", "KHIÊNG: %d/4 (Trạm: %dM)"), snap.CarriersCount, snap.CheckpointMeters)
+	crewBonusLbl.Text = string.format(L("CREW: %d/4 (CP: %dM)", "KHIÊNG: %d/4 (Trạm: %dM)"), carriersCount, cpMeters)
 
 	local tethered = localPlayer:GetAttribute("IsTethered") == true
 	btnRope.Text = if tethered then L("UNHOOK [R]", "THÁO DÂY [R]") else L("HOOK ROPE [R]", "MÓC DÂY [R]")
@@ -10533,7 +10738,7 @@ end)
 
 -- 8. Bảng Tổng Kết Hợp Đồng Đỉnh Đèo 500M (Hiển thị suốt 10s nghỉ & tự đóng khi xuất kho kiện hàng mới)
 local summaryToken = 0
-RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payload: { [string]: any })
+RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payload: { [string]: unknown })
 	summaryToken += 1
 	local cur = summaryToken
 
@@ -10563,7 +10768,7 @@ RemotesInit.GetEvent("DeliverySummaryEvent").OnClientEvent:Connect(function(payl
 
 	local namesList: { string } = {}
 	if typeof(payload.Contributors) == "table" then
-		for _, n in ipairs(payload.Contributors) do
+		for _, n in ipairs(payload.Contributors :: { unknown }) do
 			if typeof(n) == "string" then
 				table.insert(namesList, n)
 			end

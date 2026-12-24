@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-import json, os, re, sys
+import json, os, re, shutil, subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -64,7 +65,7 @@ def check_live_readiness(src_sources: dict[str, str], errors: list[str]) -> None
 
 
 def main() -> int:
-    live_mode = "--live" in sys.argv[1:]
+    live_mode = ("--live" in sys.argv[1:]) or ("--release" in sys.argv[1:])
     errors = []
     for rel in ["default.project.json", "sourcemap.json", ".luaurc", ".vscode/settings.json", ".vscode/tasks.json"]:
         p = os.path.join(ROOT, rel)
@@ -75,6 +76,8 @@ def main() -> int:
                 json.load(open(p, "r", encoding="utf-8"))
             except Exception as e:
                 errors.append(f"Invalid JSON {rel}: {e}")
+    if not os.path.exists(os.path.join(ROOT, "QA_RELEASE_CHECKLIST.md")):
+        errors.append("Missing QA_RELEASE_CHECKLIST.md")
 
     remotes_code = open(os.path.join(ROOT, "src", "shared", "RemotesInit.luau"), "r", encoding="utf-8").read()
     declared_remotes = set(re.findall(r'"([A-Za-z0-9_]+)"', remotes_code.split("local REMOTE_NAMES")[1].split("}")[0]))
@@ -137,6 +140,14 @@ def main() -> int:
 
             if 'Instance.new("RopeConstraint")' in code or "Instance.new('RopeConstraint')" in code:
                 errors.append(f"{rel}: Forbidden physics RopeConstraint detected")
+            if re.search(r":\s*any\b", cleaned):
+                errors.append(f"{rel}: Forbidden `: any` type annotation found")
+            if re.search(r":\s*AwardBadge\s*\(", cleaned):
+                errors.append(f"{rel}: Deprecated :AwardBadge() - use :AwardBadgeAsync()")
+            if re.search(r":\s*IsFriendsWith\s*\(", cleaned):
+                errors.append(f"{rel}: Deprecated :IsFriendsWith() - use :IsFriendsWithAsync()")
+            if re.search(r":\s*SetAsync\s*\(", cleaned):
+                errors.append(f"{rel}: Forbidden SetAsync() - use UpdateAsync()")
 
     # Kiem tra cac chot bao mat & vat ly bat buoc (3D Anchor & Network Ownership)
     cargo_src = src_sources.get("CargoAndRopeService", "")
@@ -157,6 +168,10 @@ def main() -> int:
         errors.append("RagdollManager: Missing ShowQuickCallout Co-op handler")
     if "RecordBestRunTime(" not in src_sources.get("DataManager", ""):
         errors.append("DataManager: Missing RecordBestRunTime Speedrun record handler")
+    dm_src = src_sources.get("DataManager", "")
+    for req_tok in ("SessionLock", "IsReady", "IsLoading", "UpdateAsync", "ProcessedReceipts", "BindToClose"):
+        if req_tok not in dm_src:
+            errors.append(f"DataManager: Missing required durability guard '{req_tok}'")
     if "crateStuckTimer" not in cargo_src:
         errors.append("CargoAndRopeService: Missing anti-stuck crateStuckTimer recovery guard")
     if "OnboardingGuideBeam" not in src_sources.get("CameraAndRagdollFX", ""):
@@ -242,6 +257,85 @@ def main() -> int:
         for e in errors:
             print(" -", e)
         return 1
+
+    # External Roblox toolchain checks (Selene, Rojo, luau-lsp)
+    env = os.environ.copy()
+    env["PATH"] = f"{Path.home() / '.rokit' / 'bin'}{os.pathsep}{env.get('PATH', '')}"
+
+    selene = shutil.which("selene", path=env["PATH"])
+    if selene:
+        r = subprocess.run([selene, "src"], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            print(f"[VERIFY FAILED] Selene:\n{r.stdout}\n{r.stderr}")
+            return 1
+        print("[PASS] Selene lint (0 errors, 0 warnings)")
+    elif live_mode:
+        print("[VERIFY FAILED] RELEASE GATE BLOCKED: selene not found in PATH")
+        return 1
+
+    rojo = shutil.which("rojo", path=env["PATH"])
+    if rojo:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_rbxl = Path(tmp) / "check.rbxl"
+            r = subprocess.run(
+                [rojo, "build", "default.project.json", "-o", str(out_rbxl)],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            if r.returncode != 0 or not out_rbxl.exists():
+                print(f"[VERIFY FAILED] Rojo build:\n{r.stdout}\n{r.stderr}")
+                return 1
+        print("[PASS] Rojo build verified")
+    elif live_mode:
+        print("[VERIFY FAILED] RELEASE GATE BLOCKED: rojo not found in PATH")
+        return 1
+
+    lsp = env.get("LUAU_LSP_BIN")
+    if not (lsp and Path(lsp).exists()):
+        lsp = shutil.which("luau-lsp", path=env["PATH"])
+    defs = env.get("LUAU_DEFS")
+    if lsp and defs and Path(defs).exists():
+        r = subprocess.run(
+            [lsp, "analyze", "--platform=roblox", f"--definitions={defs}", "--sourcemap=sourcemap.json", "src"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        out = (r.stdout or "") + (r.stderr or "")
+        errs = [
+            ln
+            for ln in out.splitlines()
+            if re.search(r"TypeError|SyntaxError|DeprecatedApi|UnknownGlobal|Sourcemap parsing failed", ln)
+        ]
+        if errs:
+            print("[VERIFY FAILED] luau-lsp errors:\n" + "\n".join(errs[:40]))
+            return 1
+        print("[PASS] Extra: luau-lsp strict type check (0 errors, sourcemap synced)")
+    elif live_mode:
+        print("[VERIFY FAILED] RELEASE GATE BLOCKED: luau-lsp/LUAU_DEFS not found")
+        return 1
+    else:
+        print("[SKIP] Extra: luau-lsp (set LUAU_LSP_BIN & LUAU_DEFS)")
+
+    if not live_mode:
+        mon_code = strip_comments_only(src_sources.get("MonetizationConfig", ""))
+        zero_ids = len(re.findall(r"\bId\s*=\s*0\b", mon_code))
+        studio_free = bool(re.search(r"DEV_FREE_TEST_IN_STUDIO\s*=\s*true\b", mon_code))
+        gc_code = strip_comments_only(src_sources.get("GameConfig", ""))
+        ach_block = gc_code.split("GameConfig.ACHIEVEMENTS", 1)[1].split("\n}", 1)[0] if "GameConfig.ACHIEVEMENTS" in gc_code else ""
+        badge_zero = len(re.findall(r"\bRobloxBadgeId\s*=\s*0\b", ach_block))
+        ds_match = re.search(r'DATASTORE_NAME\s*=\s*"([^"]+)"', dm_src)
+        ds_name = ds_match.group(1) if ds_match else "unknown"
+        print(
+            f"[INFO] Release readiness: {zero_ids} unset monetization Ids, {badge_zero} unset badges, "
+            f"DATASTORE_NAME={ds_name}, DEV_FREE_TEST_IN_STUDIO={studio_free}"
+        )
+
     suffix = " + LIVE PRE-FLIGHT OK!" if live_mode else " OK!"
     print(f"[VERIFY PASSED] {luau_count} Luau strict modules, {len(declared_remotes)} RemoteEvents, {xml_count} Roblox XML packages{suffix}")
     return 0

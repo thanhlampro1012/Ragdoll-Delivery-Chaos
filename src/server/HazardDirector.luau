@@ -12,10 +12,9 @@ local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Locale = require(Shared:WaitForChild("Locale"))
 local RemotesInit = require(Shared:WaitForChild("RemotesInit"))
 
-local ServerFolder = script.Parent :: Instance
-local DataManager = require(ServerFolder:WaitForChild("DataManager"))
-local RagdollManager = require(ServerFolder:WaitForChild("RagdollManager"))
-local CargoAndRopeService = require(ServerFolder:WaitForChild("CargoAndRopeService"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local RagdollManager = require(script.Parent:WaitForChild("RagdollManager"))
+local CargoAndRopeService = require(script.Parent:WaitForChild("CargoAndRopeService"))
 
 local HazardDirector = {}
 

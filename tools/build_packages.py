@@ -125,10 +125,10 @@ def main() -> int:
 
     rebuild_rbxmx()
 
-    if run_step([sys.executable, os.path.join("tools", "verify_project.py")], "Verify Project") != 0:
+    if run_step([sys.executable, "-X", "utf8", os.path.join("tools", "verify_project.py")], "Verify Project") != 0:
         return 1
 
-    if run_step([sys.executable, os.path.join("tools", "test_invariants.py")], "Invariant Tests") != 0:
+    if run_step([sys.executable, "-X", "utf8", os.path.join("tools", "test_invariants.py")], "Invariant Tests") != 0:
         return 1
 
     selene = find_tool("selene")

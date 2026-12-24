@@ -4,6 +4,7 @@
 
 local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,20 +12,29 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 
-local ServerFolder = script.Parent :: Instance
-local AnalyticsTracker = require(ServerFolder:WaitForChild("AnalyticsTracker"))
+local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
 
 local DataManager = {}
 
+local IS_STUDIO = RunService:IsStudio()
 local DATASTORE_NAME = "RagdollDelivery_Data_v1"
+local DATA_SCHEMA_VERSION = 2
+local SESSION_LOCK_TTL_SEC = 300
 local MAX_SAVED_RECEIPTS = 50
+local CURRENT_JOB_ID = if #game.JobId > 0 then game.JobId else HttpService:GenerateGUID(false)
 
 local store: GlobalDataStore? = nil
 pcall(function()
 	store = DataStoreService:GetDataStore(DATASTORE_NAME)
 end)
 
+export type SessionLock = {
+	jobId: string,
+	lockedAt: number,
+}
+
 export type CarrierProfile = {
+	SessionLock: SessionLock?,
 	DeliveryCoins: number,
 	DeliveriesCompleted: number,
 	BestMeters: number,
@@ -56,6 +66,9 @@ export type CarrierProfile = {
 local profiles: { [Player]: CarrierProfile } = {}
 local savingInFlight: { [Player]: boolean } = {}
 local pendingSave: { [Player]: boolean } = {}
+local pendingRelease: { [Player]: boolean } = {}
+local loadingPlayers: { [Player]: boolean } = {}
+local lockOwned: { [Player]: boolean } = {}
 
 local function cloneBoolMap(src: { [string]: boolean }): { [string]: boolean }
 	local out: { [string]: boolean } = {}
@@ -81,6 +94,7 @@ end
 
 local function createDefaultProfile(loadedOk: boolean): CarrierProfile
 	return {
+		SessionLock = nil,
 		DeliveryCoins = 60,
 		DeliveriesCompleted = 0,
 		BestMeters = 0,
@@ -146,16 +160,46 @@ end
 function DataManager.LoadPlayer(player: Player): CarrierProfile?
 	local prof = createDefaultProfile(store == nil)
 	local key = "Carrier_" .. tostring(player.UserId)
+	loadingPlayers[player] = true
+	lockOwned[player] = false
 
 	if store then
-		local storeRef = store
+		local storeRef: GlobalDataStore = store
 		for _ = 1, 3 do
-			local ok, saved = pcall(function()
-				return storeRef:GetAsync(key)
+			local rawLoaded: unknown = nil
+			local lockBusy = false
+			local ok = pcall(function()
+				storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+					rawLoaded = nil
+					lockBusy = false
+					local nowSec = os.time()
+					local nextData: { [string]: unknown } = {}
+					if type(oldRaw) == "table" then
+						local oldTbl = oldRaw :: { [string]: unknown }
+						local oldLock = oldTbl.SessionLock
+						if type(oldLock) == "table" then
+							local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+							local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+							local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+							if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+								lockBusy = true
+								return nil
+							end
+						end
+						nextData = table.clone(oldTbl)
+						rawLoaded = oldRaw
+					end
+					nextData.SchemaVersion = DATA_SCHEMA_VERSION
+					nextData.SessionLock = { jobId = CURRENT_JOB_ID, lockedAt = nowSec }
+					return nextData
+				end)
 			end)
-			if ok then
+			if ok and not lockBusy then
 				prof.LoadedFromStore = true
-				if type(saved) == "table" then
+				lockOwned[player] = true
+				prof.SessionLock = { jobId = CURRENT_JOB_ID, lockedAt = os.time() }
+				if type(rawLoaded) == "table" then
+					local saved = rawLoaded :: { [string]: unknown }
 					prof.DeliveryCoins = tonumber(saved.DeliveryCoins) or prof.DeliveryCoins
 					prof.DeliveriesCompleted = tonumber(saved.DeliveriesCompleted) or 0
 					prof.BestMeters = math.clamp(math.floor(tonumber(saved.BestMeters) or 0), 0, GameConfig.TARGET_DISTANCE_M)
@@ -181,7 +225,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						prof.HasHeavyHelmet = true
 					end
 					if type(saved.UnlockedRopeSkins) == "table" then
-						for skinId, owned in pairs(saved.UnlockedRopeSkins) do
+						for skinId, owned in pairs(saved.UnlockedRopeSkins :: { [unknown]: unknown }) do
 							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
 								prof.UnlockedRopeSkins[skinId] = true
 							end
@@ -200,7 +244,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						prof.EquippedRopeSkin = "GoldenVIP"
 					end
 					if type(saved.UnlockedTrails) == "table" then
-						for trailId, owned in pairs(saved.UnlockedTrails) do
+						for trailId, owned in pairs(saved.UnlockedTrails :: { [unknown]: unknown }) do
 							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
 								prof.UnlockedTrails[trailId] = true
 							end
@@ -212,14 +256,14 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 						end
 					end
 					if type(saved.RedeemedCodes) == "table" then
-						for codeKey, redeemed in pairs(saved.RedeemedCodes) do
+						for codeKey, redeemed in pairs(saved.RedeemedCodes :: { [unknown]: unknown }) do
 							if type(codeKey) == "string" and redeemed == true then
 								prof.RedeemedCodes[codeKey] = true
 							end
 						end
 					end
 					if type(saved.LoggedOnboardingSteps) == "table" then
-						for stepKey, logged in pairs(saved.LoggedOnboardingSteps) do
+						for stepKey, logged in pairs(saved.LoggedOnboardingSteps :: { [unknown]: unknown }) do
 							if type(stepKey) == "string" and logged == true then
 								prof.LoggedOnboardingSteps[stepKey] = true
 							end
@@ -230,7 +274,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 					if savedDay == today then
 						prof.DailyQuestDay = today
 						if type(saved.DailyQuestProgress) == "table" then
-							for qId, val in pairs(saved.DailyQuestProgress) do
+							for qId, val in pairs(saved.DailyQuestProgress :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil then
 									local numVal = tonumber(val)
 									if numVal and numVal > 0 then
@@ -240,7 +284,7 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 							end
 						end
 						if type(saved.DailyQuestClaimed) == "table" then
-							for qId, claimed in pairs(saved.DailyQuestClaimed) do
+							for qId, claimed in pairs(saved.DailyQuestClaimed :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil and claimed == true then
 									prof.DailyQuestClaimed[qId] = true
 								end
@@ -251,14 +295,14 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 					prof.LastLoginClaimDay = math.max(0, math.floor(tonumber(saved.LastLoginClaimDay) or 0))
 					prof.RescuesCompleted = math.max(0, math.floor(tonumber(saved.RescuesCompleted) or 0))
 					if type(saved.UnlockedAchievements) == "table" then
-						for achId, unlocked in pairs(saved.UnlockedAchievements) do
+						for achId, unlocked in pairs(saved.UnlockedAchievements :: { [unknown]: unknown }) do
 							if type(achId) == "string" and GameConfig.ACHIEVEMENTS[achId] ~= nil and unlocked == true then
 								prof.UnlockedAchievements[achId] = true
 							end
 						end
 					end
 					if type(saved.ProcessedReceipts) == "table" then
-						for _, rId in ipairs(saved.ProcessedReceipts) do
+						for _, rId in ipairs(saved.ProcessedReceipts :: { unknown }) do
 							if type(rId) == "string" then
 								table.insert(prof.ProcessedReceipts, rId)
 							end
@@ -271,7 +315,33 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 		end
 	end
 
+	loadingPlayers[player] = nil
+
 	if player.Parent ~= Players then
+		if lockOwned[player] and store then
+			local storeRef = store :: GlobalDataStore
+			task.spawn(function()
+				pcall(function()
+					storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+						if type(oldRaw) ~= "table" then
+							return nil
+						end
+						local oldTbl = oldRaw :: { [string]: unknown }
+						local oldLock = oldTbl.SessionLock
+						if type(oldLock) == "table" then
+							local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+							if lockTbl.jobId == CURRENT_JOB_ID then
+								local nextTbl = table.clone(oldTbl)
+								nextTbl.SessionLock = nil
+								return nextTbl
+							end
+						end
+						return nil
+					end)
+				end)
+			end)
+		end
+		lockOwned[player] = nil
 		return nil
 	end
 
@@ -280,17 +350,25 @@ function DataManager.LoadPlayer(player: Player): CarrierProfile?
 	return prof
 end
 
-function DataManager.SavePlayer(player: Player): boolean
+function DataManager.IsLoading(player: Player): boolean
+	return loadingPlayers[player] == true
+end
+
+function DataManager.IsReady(player: Player): boolean
+	return profiles[player] ~= nil and (lockOwned[player] == true or IS_STUDIO)
+end
+
+function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 	local prof = profiles[player]
 	if not prof or not store then
 		return true
 	end
-	if not prof.LoadedFromStore then
-		warn("[DataManager] Bo qua UpdateAsync cho " .. player.Name .. " vi GetAsync chua thanh cong.")
+	if not prof.LoadedFromStore or not lockOwned[player] then
+		warn("[DataManager] Bo qua UpdateAsync cho " .. player.Name .. " vi chua giu SessionLock.")
 		return false
 	end
 
-	local storeRef = store
+	local storeRef = store :: GlobalDataStore
 	local key = "Carrier_" .. tostring(player.UserId)
 	local payload = {
 		DeliveryCoins = prof.DeliveryCoins,
@@ -320,10 +398,15 @@ function DataManager.SavePlayer(player: Player): boolean
 		ProcessedReceipts = cloneStringList(prof.ProcessedReceipts),
 	}
 
+	local lockStolen = false
 	for _ = 1, 3 do
 		local ok = pcall(function()
-			storeRef:UpdateAsync(key, function(oldRaw: any): any
-				local merged = {
+			storeRef:UpdateAsync(key, function(oldRaw: unknown): unknown
+				lockStolen = false
+				local nowSec = os.time()
+				local merged: { [string]: unknown } = {
+					SchemaVersion = DATA_SCHEMA_VERSION,
+					SessionLock = if releaseLock == true then nil else { jobId = CURRENT_JOB_ID, lockedAt = nowSec },
 					DeliveryCoins = payload.DeliveryCoins,
 					DeliveriesCompleted = payload.DeliveriesCompleted,
 					BestMeters = payload.BestMeters,
@@ -352,112 +435,144 @@ function DataManager.SavePlayer(player: Player): boolean
 				}
 
 				if type(oldRaw) == "table" then
+					local oldData = oldRaw :: { [string]: unknown }
+					local oldLock = oldData.SessionLock
+					if type(oldLock) == "table" then
+						local lockTbl = oldLock :: { jobId: unknown, lockedAt: unknown }
+						local lockJob = if type(lockTbl.jobId) == "string" then lockTbl.jobId else ""
+						local lockedAt = if type(lockTbl.lockedAt) == "number" then lockTbl.lockedAt else 0
+						if lockJob ~= "" and lockJob ~= CURRENT_JOB_ID and (nowSec - lockedAt) < SESSION_LOCK_TTL_SEC then
+							lockStolen = true
+							return nil
+						end
+					end
+
 					merged.DeliveriesCompleted = math.max(
-						merged.DeliveriesCompleted,
-						math.max(0, math.floor(tonumber(oldRaw.DeliveriesCompleted) or 0))
+						payload.DeliveriesCompleted,
+						math.max(0, math.floor(tonumber(oldData.DeliveriesCompleted) or 0))
 					)
 					merged.BestMeters = math.max(
-						merged.BestMeters,
-						math.max(0, math.floor(tonumber(oldRaw.BestMeters) or 0))
+						payload.BestMeters,
+						math.max(0, math.floor(tonumber(oldData.BestMeters) or 0))
 					)
 					merged.RescuesCompleted = math.max(
-						merged.RescuesCompleted,
-						math.max(0, math.floor(tonumber(oldRaw.RescuesCompleted) or 0))
+						payload.RescuesCompleted,
+						math.max(0, math.floor(tonumber(oldData.RescuesCompleted) or 0))
 					)
 
-					local oldBestRun = tonumber(oldRaw.BestRunSeconds) or 0
-					if oldBestRun >= 15 and (merged.BestRunSeconds <= 0 or oldBestRun < merged.BestRunSeconds) then
+					local curBestRun = payload.BestRunSeconds
+					local oldBestRun = tonumber(oldData.BestRunSeconds) or 0
+					if oldBestRun >= 15 and (curBestRun <= 0 or oldBestRun < curBestRun) then
 						merged.BestRunSeconds = math.floor(oldBestRun * 10 + 0.5) / 10
 					end
 
-					merged.HasMagnetGloves = merged.HasMagnetGloves or oldRaw.HasMagnetGloves == true
-					merged.HasSpikedBoots = merged.HasSpikedBoots or oldRaw.HasSpikedBoots == true
-					merged.HasLuckyCharm = merged.HasLuckyCharm or oldRaw.HasLuckyCharm == true
-					merged.HasJetpackPass = merged.HasJetpackPass or oldRaw.HasJetpackPass == true
-					merged.HasGoldenVIP = merged.HasGoldenVIP or oldRaw.HasGoldenVIP == true
-					merged.HasHeavyHelmet = merged.HasHeavyHelmet or oldRaw.HasHeavyHelmet == true
+					merged.HasMagnetGloves = payload.HasMagnetGloves or oldData.HasMagnetGloves == true
+					merged.HasSpikedBoots = payload.HasSpikedBoots or oldData.HasSpikedBoots == true
+					merged.HasLuckyCharm = payload.HasLuckyCharm or oldData.HasLuckyCharm == true
+					merged.HasJetpackPass = payload.HasJetpackPass or oldData.HasJetpackPass == true
+					merged.HasGoldenVIP = payload.HasGoldenVIP or oldData.HasGoldenVIP == true
+					merged.HasHeavyHelmet = payload.HasHeavyHelmet or oldData.HasHeavyHelmet == true
 
-					if type(oldRaw.UnlockedRopeSkins) == "table" then
-						for skinId, owned in pairs(oldRaw.UnlockedRopeSkins) do
+					local mergedRopeSkins = cloneBoolMap(payload.UnlockedRopeSkins)
+					if type(oldData.UnlockedRopeSkins) == "table" then
+						for skinId, owned in pairs(oldData.UnlockedRopeSkins :: { [unknown]: unknown }) do
 							if type(skinId) == "string" and owned == true and GameConfig.ROPE_SKINS[skinId] ~= nil then
-								merged.UnlockedRopeSkins[skinId] = true
+								mergedRopeSkins[skinId] = true
 							end
 						end
 					end
-					if type(oldRaw.UnlockedTrails) == "table" then
-						for trailId, owned in pairs(oldRaw.UnlockedTrails) do
-							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
-								merged.UnlockedTrails[trailId] = true
-							end
-						end
-					end
-					if type(oldRaw.RedeemedCodes) == "table" then
-						for codeKey, redeemed in pairs(oldRaw.RedeemedCodes) do
-							if type(codeKey) == "string" and redeemed == true then
-								merged.RedeemedCodes[codeKey] = true
-							end
-						end
-					end
-					if type(oldRaw.LoggedOnboardingSteps) == "table" then
-						for stepKey, logged in pairs(oldRaw.LoggedOnboardingSteps) do
-							if type(stepKey) == "string" and logged == true then
-								merged.LoggedOnboardingSteps[stepKey] = true
-							end
-						end
-					end
-					if type(oldRaw.UnlockedAchievements) == "table" then
-						for achId, unlocked in pairs(oldRaw.UnlockedAchievements) do
-							if type(achId) == "string" and unlocked == true and GameConfig.ACHIEVEMENTS[achId] ~= nil then
-								merged.UnlockedAchievements[achId] = true
-							end
-						end
-					end
+					merged.UnlockedRopeSkins = mergedRopeSkins
 
-					local oldQuestDay = math.max(0, math.floor(tonumber(oldRaw.DailyQuestDay) or 0))
-					if oldQuestDay == merged.DailyQuestDay then
-						if type(oldRaw.DailyQuestProgress) == "table" then
-							for qId, val in pairs(oldRaw.DailyQuestProgress) do
+					local mergedTrails = cloneBoolMap(payload.UnlockedTrails)
+					if type(oldData.UnlockedTrails) == "table" then
+						for trailId, owned in pairs(oldData.UnlockedTrails :: { [unknown]: unknown }) do
+							if type(trailId) == "string" and owned == true and GameConfig.CARRIER_TRAILS[trailId] ~= nil then
+								mergedTrails[trailId] = true
+							end
+						end
+					end
+					merged.UnlockedTrails = mergedTrails
+
+					local mergedCodes = cloneBoolMap(payload.RedeemedCodes)
+					if type(oldData.RedeemedCodes) == "table" then
+						for codeKey, redeemed in pairs(oldData.RedeemedCodes :: { [unknown]: unknown }) do
+							if type(codeKey) == "string" and redeemed == true then
+								mergedCodes[codeKey] = true
+							end
+						end
+					end
+					merged.RedeemedCodes = mergedCodes
+
+					local mergedSteps = cloneBoolMap(payload.LoggedOnboardingSteps)
+					if type(oldData.LoggedOnboardingSteps) == "table" then
+						for stepKey, logged in pairs(oldData.LoggedOnboardingSteps :: { [unknown]: unknown }) do
+							if type(stepKey) == "string" and logged == true then
+								mergedSteps[stepKey] = true
+							end
+						end
+					end
+					merged.LoggedOnboardingSteps = mergedSteps
+
+					local mergedAchs = cloneBoolMap(payload.UnlockedAchievements)
+					if type(oldData.UnlockedAchievements) == "table" then
+						for achId, unlocked in pairs(oldData.UnlockedAchievements :: { [unknown]: unknown }) do
+							if type(achId) == "string" and unlocked == true and GameConfig.ACHIEVEMENTS[achId] ~= nil then
+								mergedAchs[achId] = true
+							end
+						end
+					end
+					merged.UnlockedAchievements = mergedAchs
+
+					local oldQuestDay = math.max(0, math.floor(tonumber(oldData.DailyQuestDay) or 0))
+					if oldQuestDay == payload.DailyQuestDay then
+						local mergedQProg = cloneNumMap(payload.DailyQuestProgress)
+						if type(oldData.DailyQuestProgress) == "table" then
+							for qId, val in pairs(oldData.DailyQuestProgress :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil then
 									local oldNum = math.min(
 										GameConfig.DAILY_QUESTS[qId].Target,
 										math.max(0, math.floor(tonumber(val) or 0))
 									)
-									local curNum = merged.DailyQuestProgress[qId] or 0
+									local curNum = mergedQProg[qId] or 0
 									if oldNum > curNum then
-										merged.DailyQuestProgress[qId] = oldNum
+										mergedQProg[qId] = oldNum
 									end
 								end
 							end
 						end
-						if type(oldRaw.DailyQuestClaimed) == "table" then
-							for qId, claimed in pairs(oldRaw.DailyQuestClaimed) do
+						merged.DailyQuestProgress = mergedQProg
+
+						local mergedQClaim = cloneBoolMap(payload.DailyQuestClaimed)
+						if type(oldData.DailyQuestClaimed) == "table" then
+							for qId, claimed in pairs(oldData.DailyQuestClaimed :: { [unknown]: unknown }) do
 								if type(qId) == "string" and GameConfig.DAILY_QUESTS[qId] ~= nil and claimed == true then
-									merged.DailyQuestClaimed[qId] = true
+									mergedQClaim[qId] = true
 								end
 							end
 						end
+						merged.DailyQuestClaimed = mergedQClaim
 					end
 
-					local oldLoginDay = math.max(0, math.floor(tonumber(oldRaw.LastLoginClaimDay) or 0))
-					if oldLoginDay > merged.LastLoginClaimDay then
+					local oldLoginDay = math.max(0, math.floor(tonumber(oldData.LastLoginClaimDay) or 0))
+					if oldLoginDay > payload.LastLoginClaimDay then
 						merged.LastLoginClaimDay = oldLoginDay
 						merged.LoginStreak = math.clamp(
-							math.floor(tonumber(oldRaw.LoginStreak) or merged.LoginStreak),
+							math.floor(tonumber(oldData.LoginStreak) or payload.LoginStreak),
 							0,
 							#GameConfig.DAILY_LOGIN_REWARDS
 						)
 					end
 
-					if type(oldRaw.ProcessedReceipts) == "table" then
+					if type(oldData.ProcessedReceipts) == "table" then
 						local combined: { string } = {}
 						local seen: { [string]: boolean } = {}
-						for _, rId in ipairs(oldRaw.ProcessedReceipts) do
+						for _, rId in ipairs(oldData.ProcessedReceipts :: { unknown }) do
 							if type(rId) == "string" and not seen[rId] then
 								seen[rId] = true
 								table.insert(combined, rId)
 							end
 						end
-						for _, rId in ipairs(merged.ProcessedReceipts) do
+						for _, rId in ipairs(payload.ProcessedReceipts) do
 							if not seen[rId] then
 								seen[rId] = true
 								table.insert(combined, rId)
@@ -473,7 +588,15 @@ function DataManager.SavePlayer(player: Player): boolean
 				return merged
 			end)
 		end)
+		if lockStolen then
+			lockOwned[player] = false
+			return false
+		end
 		if ok then
+			if releaseLock == true then
+				lockOwned[player] = false
+				prof.SessionLock = nil
+			end
 			return true
 		end
 		task.wait(0.4)
@@ -494,7 +617,7 @@ function DataManager.RequestSave(player: Player)
 	task.spawn(function()
 		repeat
 			pendingSave[player] = nil
-			DataManager.SavePlayer(player)
+			DataManager.SavePlayer(player, false)
 		until not pendingSave[player] or not profiles[player]
 		savingInFlight[player] = nil
 		pendingSave[player] = nil
@@ -608,7 +731,7 @@ function DataManager.UnlockAchievement(player: Player, achId: string): boolean
 		local badgeId = spec.RobloxBadgeId
 		task.spawn(function()
 			pcall(function()
-				BadgeService:AwardBadge(userId, badgeId)
+				BadgeService:AwardBadgeAsync(userId, badgeId)
 			end)
 		end)
 	end
@@ -735,10 +858,13 @@ end
 
 function DataManager.CleanupPlayer(player: Player)
 	pendingSave[player] = nil
-	DataManager.SavePlayer(player)
+	DataManager.SavePlayer(player, true)
 	profiles[player] = nil
 	savingInFlight[player] = nil
 	pendingSave[player] = nil
+	pendingRelease[player] = nil
+	loadingPlayers[player] = nil
+	lockOwned[player] = nil
 end
 
 function DataManager.Init()
@@ -746,7 +872,7 @@ function DataManager.Init()
 		while true do
 			task.wait(120)
 			for _, plr in ipairs(Players:GetPlayers()) do
-				task.spawn(DataManager.SavePlayer, plr)
+				task.spawn(DataManager.SavePlayer, plr, false)
 			end
 		end
 	end)
@@ -756,7 +882,7 @@ function DataManager.Init()
 		local remaining = #list
 		for _, plr in ipairs(list) do
 			task.spawn(function()
-				DataManager.SavePlayer(plr)
+				DataManager.SavePlayer(plr, true)
 				remaining -= 1
 			end)
 		end
