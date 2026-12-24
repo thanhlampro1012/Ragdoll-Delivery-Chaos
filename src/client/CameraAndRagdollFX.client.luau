@@ -213,6 +213,9 @@ end)
 task.defer(applyGraphicsTier)
 
 local function triggerCameraJuice(shake: number, fovAdd: number)
+	if localPlayer:GetAttribute("ReduceMotion") == true then
+		return
+	end
 	if shake > shakeMagnitude then
 		shakeMagnitude = shake
 	end
@@ -371,27 +374,40 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 
 	-- Giảm chấn rung nhẹ & FOV động mượt theo dt (tự ngừng ghi khi về 0 để giữ 60 FPS Mobile!)
-	if shakeMagnitude > 0 then
-		shakeMagnitude = math.max(0, shakeMagnitude - safeDt * 1.45)
-	end
-	if fovDirty then
-		local cam = Workspace.CurrentCamera
-		if fovBoost > 0.05 then
-			fovBoost = math.max(0, fovBoost - safeDt * 20.0)
-			if cam then
-				cam.FieldOfView = BASE_CAMERA_FOV + fovBoost
-			end
-		else
+	local reduceMotion = localPlayer:GetAttribute("ReduceMotion") == true
+	if reduceMotion then
+		shakeMagnitude = 0
+		if fovDirty then
 			fovBoost = 0
 			fovDirty = false
+			local cam = Workspace.CurrentCamera
 			if cam then
 				cam.FieldOfView = BASE_CAMERA_FOV
 			end
 		end
+	else
+		if shakeMagnitude > 0 then
+			shakeMagnitude = math.max(0, shakeMagnitude - safeDt * 1.45)
+		end
+		if fovDirty then
+			local cam = Workspace.CurrentCamera
+			if fovBoost > 0.05 then
+				fovBoost = math.max(0, fovBoost - safeDt * 20.0)
+				if cam then
+					cam.FieldOfView = BASE_CAMERA_FOV + fovBoost
+				end
+			else
+				fovBoost = 0
+				fovDirty = false
+				if cam then
+					cam.FieldOfView = BASE_CAMERA_FOV
+				end
+			end
+		end
 	end
 
-	-- Xoay nhẹ Vòng Hào Quang Cúp 500M & nhấp nhô Khinh Khí Cầu ở cấp VỪA/CAO (tắt hoàn toàn trên cấp THẤP để giữ 60 FPS!)
-	if currentGraphicsSpec.AnimateDecor then
+	-- Xoay nhẹ Vòng Hào Quang Cúp 500M & nhấp nhô Khinh Khí Cầu ở cấp VỪA/CAO (tắt hoàn toàn trên cấp THẤP hoặc ReduceMotion!)
+	if currentGraphicsSpec.AnimateDecor and not reduceMotion then
 		local animT = os.clock()
 		if trophyHaloPart and trophyHaloPart.Parent and trophyHaloBaseCf then
 			trophyHaloPart.CFrame = trophyHaloBaseCf * CFrame.Angles(0, animT * 1.15, 0)
@@ -408,14 +424,14 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 	if hum then
 		local t = os.clock()
-		if localPlayer:GetAttribute("IsRagdolled") == true then
+		if not reduceMotion and localPlayer:GetAttribute("IsRagdolled") == true then
 			local extra = shakeMagnitude * 0.5
 			hum.CameraOffset = Vector3.new(
 				math.sin(t * 16) * (0.32 + extra),
 				-0.55 + math.cos(t * 22) * extra,
 				math.cos(t * 14) * (0.22 + extra)
 			)
-		elseif shakeMagnitude > 0.01 then
+		elseif not reduceMotion and shakeMagnitude > 0.01 then
 			hum.CameraOffset = Vector3.new(
 				math.sin(t * 42) * shakeMagnitude,
 				math.cos(t * 36) * shakeMagnitude * 0.7,
