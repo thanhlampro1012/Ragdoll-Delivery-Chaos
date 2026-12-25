@@ -1794,6 +1794,7 @@ titleOverlay.Name = "TitleOverlay"
 titleOverlay.Size = UDim2.fromScale(1, 1)
 titleOverlay.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
 titleOverlay.BackgroundTransparency = 0.12
+titleOverlay.Active = true
 titleOverlay.ZIndex = 30
 titleOverlay.Parent = gui
 
@@ -1801,7 +1802,7 @@ local titleCard = Instance.new("Frame")
 titleCard.Name = "TitleCard"
 titleCard.AnchorPoint = Vector2.new(0.5, 0.5)
 titleCard.Position = UDim2.fromScale(0.5, 0.5)
-titleCard.Size = UDim2.fromOffset(430, 264)
+titleCard.Size = UDim2.fromOffset(430, 276)
 titleCard.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
 titleCard.ZIndex = 31
 titleCard.Parent = titleOverlay
@@ -1816,8 +1817,8 @@ titleCardStroke.Parent = titleCard
 local titleLangBtn = Instance.new("TextButton")
 titleLangBtn.Name = "TitleLangToggleBtn"
 titleLangBtn.AnchorPoint = Vector2.new(1, 0)
-titleLangBtn.Position = UDim2.new(1, -12, 0, 12)
-titleLangBtn.Size = UDim2.fromOffset(56, 28)
+titleLangBtn.Position = UDim2.new(1, -12, 0, 10)
+titleLangBtn.Size = UDim2.fromOffset(64, 44)
 titleLangBtn.BackgroundColor3 = Color3.fromRGB(58, 72, 118)
 titleLangBtn.Font = Enum.Font.GothamBlack
 titleLangBtn.TextSize = 11
@@ -1828,7 +1829,7 @@ titleLangBtn.Parent = titleCard
 addCorner(titleLangBtn, 7)
 
 local titleHeading = Instance.new("TextLabel")
-titleHeading.Position = UDim2.fromOffset(18, 36)
+titleHeading.Position = UDim2.fromOffset(18, 56)
 titleHeading.Size = UDim2.new(1, -36, 0, 44)
 titleHeading.BackgroundTransparency = 1
 titleHeading.Font = Enum.Font.GothamBlack
@@ -1839,7 +1840,7 @@ titleHeading.Parent = titleCard
 clampAutoText(titleHeading, 16, 26)
 
 local titleSub = Instance.new("TextLabel")
-titleSub.Position = UDim2.fromOffset(22, 84)
+titleSub.Position = UDim2.fromOffset(22, 102)
 titleSub.Size = UDim2.new(1, -44, 0, 46)
 titleSub.BackgroundTransparency = 1
 titleSub.Font = Enum.Font.GothamMedium
@@ -1851,7 +1852,7 @@ titleSub.Parent = titleCard
 clampAutoText(titleSub, 11, 14)
 
 local titleStatus = Instance.new("TextLabel")
-titleStatus.Position = UDim2.fromOffset(22, 142)
+titleStatus.Position = UDim2.fromOffset(22, 154)
 titleStatus.Size = UDim2.new(1, -44, 0, 24)
 titleStatus.BackgroundTransparency = 1
 titleStatus.Font = Enum.Font.GothamBold

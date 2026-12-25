@@ -529,7 +529,12 @@ function MonetizationService.Init()
 					Color3.fromRGB(255, 200, 85)
 				)
 			else
-				MarketplaceService:PromptGamePassPurchase(player, info.Id)
+				local okPrompt, promptErr = pcall(function()
+					MarketplaceService:PromptGamePassPurchase(player, info.Id)
+				end)
+				if not okPrompt then
+					warn("[MonetizationService] PromptGamePassPurchase failed:", promptErr)
+				end
 			end
 		elseif kind == "Product" then
 			local info = MonetizationConfig.PRODUCTS[key]
@@ -564,7 +569,12 @@ function MonetizationService.Init()
 					Color3.fromRGB(255, 200, 85)
 				)
 			else
-				MarketplaceService:PromptProductPurchase(player, info.Id)
+				local okPrompt, promptErr = pcall(function()
+					MarketplaceService:PromptProductPurchase(player, info.Id)
+				end)
+				if not okPrompt then
+					warn("[MonetizationService] PromptProductPurchase failed:", promptErr)
+				end
 			end
 		end
 	end)
