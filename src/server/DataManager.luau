@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local ReceiptPolicy = require(Shared:WaitForChild("ReceiptPolicy"))
 
 local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
 
@@ -70,6 +71,8 @@ local pendingSave: { [Player]: boolean } = {}
 local pendingRelease: { [Player]: boolean } = {}
 local lastSaveSuccess: { [Player]: boolean } = {}
 local closingPlayers: { [Player]: boolean } = {}
+local reservedTrollCharges: { [Player]: number } = {}
+local removedReceipts: { [Player]: { [string]: boolean } } = {}
 local loadingPlayers: { [Player]: boolean } = {}
 local lockOwned: { [Player]: boolean } = {}
 local activeSaves = 0
@@ -599,17 +602,18 @@ function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 							)
 						end
 
+						local removedSet = removedReceipts[player]
 						if type(oldData.ProcessedReceipts) == "table" then
 							local combined: { string } = {}
 							local seen: { [string]: boolean } = {}
 							for _, rId in ipairs(oldData.ProcessedReceipts :: { unknown }) do
-								if type(rId) == "string" and not seen[rId] then
+								if type(rId) == "string" and not seen[rId] and not (removedSet and removedSet[rId]) then
 									seen[rId] = true
 									table.insert(combined, rId)
 								end
 							end
 							for _, rId in ipairs(payload.ProcessedReceipts) do
-								if not seen[rId] then
+								if not seen[rId] and not (removedSet and removedSet[rId]) then
 									seen[rId] = true
 									table.insert(combined, rId)
 								end
@@ -631,6 +635,7 @@ function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 			end
 			if ok then
 				finalOk = true
+				removedReceipts[player] = nil
 				if shouldRelease then
 					lockOwned[player] = false
 					curProf.SessionLock = nil
@@ -895,6 +900,9 @@ function DataManager.MarkReceiptProcessed(player: Player, purchaseId: string)
 	if not prof then
 		return
 	end
+	if removedReceipts[player] then
+		removedReceipts[player][purchaseId] = nil
+	end
 	if not table.find(prof.ProcessedReceipts, purchaseId) then
 		table.insert(prof.ProcessedReceipts, purchaseId)
 		while #prof.ProcessedReceipts > MAX_SAVED_RECEIPTS do
@@ -912,11 +920,46 @@ function DataManager.UnmarkReceiptProcessed(player: Player, purchaseId: string)
 	if idx then
 		table.remove(prof.ProcessedReceipts, idx)
 	end
+	local rMap = removedReceipts[player]
+	if not rMap then
+		rMap = {}
+		removedReceipts[player] = rMap
+	end
+	rMap[purchaseId] = true
+end
+
+function DataManager.ReserveTrollCharges(player: Player, delta: number)
+	if delta <= 0 then
+		return
+	end
+	reservedTrollCharges[player] = (reservedTrollCharges[player] or 0) + math.floor(delta)
+end
+
+function DataManager.ReleaseReservedTrollCharges(player: Player, delta: number)
+	if delta <= 0 then
+		return
+	end
+	local nextVal = (reservedTrollCharges[player] or 0) - math.floor(delta)
+	if nextVal <= 0 then
+		reservedTrollCharges[player] = nil
+	else
+		reservedTrollCharges[player] = nextVal
+	end
+end
+
+function DataManager.GetAvailableTrollCharges(player: Player): number
+	local prof = profiles[player]
+	if not prof then
+		return 0
+	end
+	return ReceiptPolicy.availableCharges(prof.TrollCharges, reservedTrollCharges[player] or 0)
 end
 
 function DataManager.CleanupPlayer(player: Player)
 	closingPlayers[player] = true
 	pendingSave[player] = nil
+	reservedTrollCharges[player] = nil
+	removedReceipts[player] = nil
 	DataManager.SavePlayer(player, true)
 	if not savingInFlight[player] then
 		profiles[player] = nil

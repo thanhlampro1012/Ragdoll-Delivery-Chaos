@@ -2,6 +2,7 @@
 -- tests/run.luau - Pure HudLayout unit tests (run via: lune run tests/run.luau)
 
 local HudLayout = require("../src/client/HudLayout")
+local ReceiptPolicy = require("../src/shared/ReceiptPolicy")
 
 local passed = 0
 local failed = 0
@@ -109,6 +110,64 @@ test("HudLayout: all 4 modals fit inside [0..vw, insetTop..vh] with height >= 18
 			end
 		end
 	end
+end)
+
+test("ReceiptPolicy: luu loi rollback chinh xac va chan tieu luot dang cho xac nhan", function()
+	local ledger: ReceiptPolicy.ChargeLedger = { charges = 1, reserved = 0, receipts = {} }
+	local availableDuringSave = -1
+	local decFail = ReceiptPolicy.processPersistentGrant(ledger, "rcpt_001", 3, function()
+		availableDuringSave = ReceiptPolicy.availableCharges(ledger.charges, ledger.reserved)
+		return false -- mo phong DataStore loi
+	end)
+	expect(decFail == "NotProcessedYet", "luu loi phai tra NotProcessedYet")
+	expect(availableDuringSave == 1, "trong luc dang luu khong duoc phep tieu 3 luot chua xac nhan")
+	expect(ledger.charges == 1 and ledger.reserved == 0, "luu loi phai rollback ve dung 1 luot cu")
+	expect(ledger.receipts["rcpt_001"] == nil, "luu loi phai huy danh dau receipt")
+end)
+
+test("ReceiptPolicy: luu thanh cong va replay cung ma tra PurchaseGranted nhung khong cong lan 2", function()
+	local ledger: ReceiptPolicy.ChargeLedger = { charges = 1, reserved = 0, receipts = {} }
+	local decOk = ReceiptPolicy.processPersistentGrant(ledger, "rcpt_002", 3, function()
+		return true
+	end)
+	expect(decOk == "PurchaseGranted", "luu thanh cong phai tra PurchaseGranted")
+	expect(ledger.charges == 4 and ledger.reserved == 0, "tong luot phai la 4")
+
+	-- Gia lap nguoi choi da dung 2 luot, sau do Roblox replay lai cung ma rcpt_002
+	ledger.charges -= 2
+	local decReplay = ReceiptPolicy.processPersistentGrant(ledger, "rcpt_002", 3, function()
+		return true
+	end)
+	expect(decReplay == "PurchaseGranted", "replay cung ma phai tra PurchaseGranted")
+	expect(ledger.charges == 2, "replay khong duoc cong luot lan 2; da dung 2 + con lai 2 = 4")
+end)
+
+test("ReceiptPolicy: hieu ung tuc thoi chi kich hoat sau khi luu ben vung bien lai", function()
+	local ledger: ReceiptPolicy.ChargeLedger = { charges = 0, reserved = 0, receipts = {} }
+	local effectCalls = 0
+	local decFail = ReceiptPolicy.processInstantReward(ledger, "rcpt_inst_1", function()
+		return false
+	end, function()
+		effectCalls += 1
+		return true
+	end)
+	expect(decFail == "NotProcessedYet" and effectCalls == 0, "luu bien lai loi thi khong duoc kich hieu ung")
+
+	local decOk = ReceiptPolicy.processInstantReward(ledger, "rcpt_inst_1", function()
+		return true
+	end, function()
+		effectCalls += 1
+		return true
+	end)
+	expect(decOk == "PurchaseGranted" and effectCalls == 1, "luu thanh cong kich dung 1 lan")
+
+	local decReplay = ReceiptPolicy.processInstantReward(ledger, "rcpt_inst_1", function()
+		return true
+	end, function()
+		effectCalls += 1
+		return true
+	end)
+	expect(decReplay == "PurchaseGranted" and effectCalls == 1, "replay khong kich hieu ung lan 2")
 end)
 
 print(string.format("Luau tests: %d passed, %d failed", passed, failed))

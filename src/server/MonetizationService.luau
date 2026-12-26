@@ -60,7 +60,7 @@ function MonetizationService.SyncPerks(player: Player)
 		HasGloves = prof.HasMagnetGloves,
 		HasBoots = prof.HasSpikedBoots,
 		HasLuckyCharm = prof.HasLuckyCharm,
-		TrollCharges = prof.TrollCharges,
+		TrollCharges = DataManager.GetAvailableTrollCharges(player),
 		Coins = prof.DeliveryCoins,
 		DeliveriesCompleted = prof.DeliveriesCompleted,
 		BestMeters = prof.BestMeters,
@@ -643,28 +643,67 @@ function MonetizationService.Init()
 			end
 
 			local actionName = matchedAction
+			-- Gói cộng lượt bền vững: bọc pcall bảo vệ cặp Reserve..Save..Release, luôn hoàn nguyên sạch nếu có lỗi hoặc ngoại lệ.
+			if actionName == "GrantTrollCharges" then
+				local delta = 3
+				DataManager.ReserveTrollCharges(buyer, delta)
+				buyerProf.TrollCharges += delta
+				DataManager.MarkReceiptProcessed(buyer, pId)
+				local okSave, savedOk = pcall(function()
+					return DataManager.SavePlayer(buyer)
+				end)
+				if not okSave or not savedOk then
+					buyerProf.TrollCharges = math.max(0, buyerProf.TrollCharges - delta)
+					DataManager.UnmarkReceiptProcessed(buyer, pId)
+					DataManager.ReleaseReservedTrollCharges(buyer, delta)
+					MonetizationService.SyncPerks(buyer)
+					return Enum.ProductPurchaseDecision.NotProcessedYet
+				end
+				DataManager.ReleaseReservedTrollCharges(buyer, delta)
+				MonetizationService.SyncPerks(buyer)
+				Locale.SendBanner(
+					buyer,
+					"Added +3 Troll Shove Shockwaves [G]!",
+					"Đã cộng +3 Lượt Sóng Đẩy Trêu Bạn [G]!",
+					Color3.fromRGB(220, 95, 255)
+				)
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+
+			-- Hiệu ứng tức thời trong phiên: lưu bền vững biên lai TRƯỚC; nếu hiệu ứng thất bại gỡ thật pId khỏi DataStore qua removedReceipts.
+			DataManager.MarkReceiptProcessed(buyer, pId)
+			if not DataManager.SavePlayer(buyer) then
+				DataManager.UnmarkReceiptProcessed(buyer, pId)
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+
 			local chargesBefore = buyerProf.TrollCharges
 			local ok, granted = pcall(function()
 				return MonetizationService.ExecuteProductReward(buyer, actionName)
 			end)
 			if ok and granted then
-				local chargesDelta = math.max(0, buyerProf.TrollCharges - chargesBefore)
-				DataManager.MarkReceiptProcessed(buyer, pId)
-				local savedOk = DataManager.SavePlayer(buyer)
-				if not savedOk then
-					if chargesDelta > 0 then
-						if buyerProf.TrollCharges >= chargesDelta then
-							buyerProf.TrollCharges -= chargesDelta
-							DataManager.UnmarkReceiptProcessed(buyer, pId)
-							MonetizationService.SyncPerks(buyer)
-							return Enum.ProductPurchaseDecision.NotProcessedYet
-						end
-						warn("[MonetizationService] Khong the rollback TrollCharges (da su dung) — giu PurchaseGranted cho " .. buyer.Name)
-					else
+				local fallbackDelta = math.max(0, buyerProf.TrollCharges - chargesBefore)
+				if fallbackDelta > 0 then
+					-- Khóa 2 lượt fallback cho đến khi ghi bền vững thành công xuống DataStore
+					DataManager.ReserveTrollCharges(buyer, fallbackDelta)
+					MonetizationService.SyncPerks(buyer)
+					local okFb, savedFb = pcall(function()
+						return DataManager.SavePlayer(buyer)
+					end)
+					if not okFb or not savedFb then
 						DataManager.RequestSave(buyer)
 					end
+					DataManager.ReleaseReservedTrollCharges(buyer, fallbackDelta)
+					MonetizationService.SyncPerks(buyer)
 				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			DataManager.UnmarkReceiptProcessed(buyer, pId)
+			local okUndo, undone = pcall(function()
+				return DataManager.SavePlayer(buyer)
+			end)
+			if not okUndo or not undone then
+				DataManager.RequestSave(buyer)
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end)

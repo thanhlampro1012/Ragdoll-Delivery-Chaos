@@ -363,7 +363,7 @@ end
 
 function RagdollManager.TryTrollShoveFriends(player: Player)
 	local prof = DataManager.GetProfile(player)
-	if not prof or prof.TrollCharges <= 0 then
+	if not prof or DataManager.GetAvailableTrollCharges(player) <= 0 then
 		Locale.SendBanner(
 			player,
 			"Out of Troll Shoves! Grab more in the Shop for hilarious ragdoll moments!",

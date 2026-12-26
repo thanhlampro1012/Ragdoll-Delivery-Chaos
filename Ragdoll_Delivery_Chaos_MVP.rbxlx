@@ -1167,6 +1167,87 @@ return MonetizationConfig
       </Item>
       <Item class="ModuleScript" referent="5">
         <Properties>
+          <string name="Name">ReceiptPolicy</string>
+          <string name="Source"><![CDATA[--!strict
+-- Chính sách giao dịch biên lai thuần cho Ragdoll Delivery Chaos (dùng chung cho server và unit test Lune).
+
+local ReceiptPolicy = {}
+
+export type Decision = "PurchaseGranted" | "NotProcessedYet"
+
+export type ChargeLedger = {
+	charges: number,
+	reserved: number,
+	receipts: { [string]: boolean },
+}
+
+-- Tách lượt đang chờ lưu bền vững khỏi lượt người chơi được phép sử dụng ngay.
+function ReceiptPolicy.availableCharges(totalCharges: number, reservedCharges: number): number
+	local safeTotal = if totalCharges == totalCharges then math.max(0, math.floor(totalCharges)) else 0
+	local safeReserved = if reservedCharges == reservedCharges then math.max(0, math.floor(reservedCharges)) else 0
+	return math.max(0, safeTotal - safeReserved)
+end
+
+-- Chỉ mở quyền dùng lượt sau khi biên lai và số lượt mới đã được lưu bền vững; nếu lưu lỗi luôn hoàn nguyên 100%.
+function ReceiptPolicy.processPersistentGrant(
+	ledger: ChargeLedger,
+	purchaseId: string,
+	delta: number,
+	saveFn: () -> boolean
+): Decision
+	if purchaseId == "" or delta <= 0 then
+		return "NotProcessedYet"
+	end
+	if ledger.receipts[purchaseId] == true then
+		return if saveFn() then "PurchaseGranted" else "NotProcessedYet"
+	end
+	ledger.reserved += delta
+	ledger.charges += delta
+	ledger.receipts[purchaseId] = true
+	local savedOk = saveFn()
+	if savedOk then
+		ledger.reserved = math.max(0, ledger.reserved - delta)
+		return "PurchaseGranted"
+	end
+	ledger.charges = math.max(0, ledger.charges - delta)
+	ledger.receipts[purchaseId] = nil
+	ledger.reserved = math.max(0, ledger.reserved - delta)
+	return "NotProcessedYet"
+end
+
+-- Với hiệu ứng tức thời trong phiên: ghi bền vững biên lai trước khi kích hiệu ứng; lưu lỗi không kích và không trừ Robux.
+function ReceiptPolicy.processInstantReward(
+	ledger: ChargeLedger,
+	purchaseId: string,
+	saveFn: () -> boolean,
+	applyEffectFn: () -> boolean
+): Decision
+	if purchaseId == "" then
+		return "NotProcessedYet"
+	end
+	if ledger.receipts[purchaseId] == true then
+		return if saveFn() then "PurchaseGranted" else "NotProcessedYet"
+	end
+	ledger.receipts[purchaseId] = true
+	if not saveFn() then
+		ledger.receipts[purchaseId] = nil
+		return "NotProcessedYet"
+	end
+	local applied = applyEffectFn()
+	if not applied then
+		ledger.receipts[purchaseId] = nil
+		saveFn()
+		return "NotProcessedYet"
+	end
+	return "PurchaseGranted"
+end
+
+return ReceiptPolicy
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
           <string name="Name">RemotesInit</string>
           <string name="Source"><![CDATA[--!strict
 -- Quản lý khởi tạo và truy xuất an toàn toàn bộ RemoteEvent cho Game 07: Khiêng Hàng Vật Lý Co-op (v2.3 Cross-Audited)
@@ -1239,15 +1320,15 @@ return RemotesInit
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="6">
+  <Item class="ServerScriptService" referent="7">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="7">
+    <Item class="Folder" referent="8">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">AnalyticsTracker</string>
           <string name="Source"><![CDATA[--!strict
@@ -1383,7 +1464,7 @@ return AnalyticsTracker
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">CargoAndRopeService</string>
           <string name="Source"><![CDATA[--!strict
@@ -2909,7 +2990,7 @@ return CargoAndRopeService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">CourseBuilder</string>
           <string name="Source"><![CDATA[--!strict
@@ -4735,7 +4816,7 @@ return CourseBuilder
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">DataManager</string>
           <string name="Source"><![CDATA[--!strict
@@ -4751,6 +4832,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local ReceiptPolicy = require(Shared:WaitForChild("ReceiptPolicy"))
 
 local AnalyticsTracker = require(script.Parent:WaitForChild("AnalyticsTracker"))
 
@@ -4810,6 +4892,8 @@ local pendingSave: { [Player]: boolean } = {}
 local pendingRelease: { [Player]: boolean } = {}
 local lastSaveSuccess: { [Player]: boolean } = {}
 local closingPlayers: { [Player]: boolean } = {}
+local reservedTrollCharges: { [Player]: number } = {}
+local removedReceipts: { [Player]: { [string]: boolean } } = {}
 local loadingPlayers: { [Player]: boolean } = {}
 local lockOwned: { [Player]: boolean } = {}
 local activeSaves = 0
@@ -5339,17 +5423,18 @@ function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 							)
 						end
 
+						local removedSet = removedReceipts[player]
 						if type(oldData.ProcessedReceipts) == "table" then
 							local combined: { string } = {}
 							local seen: { [string]: boolean } = {}
 							for _, rId in ipairs(oldData.ProcessedReceipts :: { unknown }) do
-								if type(rId) == "string" and not seen[rId] then
+								if type(rId) == "string" and not seen[rId] and not (removedSet and removedSet[rId]) then
 									seen[rId] = true
 									table.insert(combined, rId)
 								end
 							end
 							for _, rId in ipairs(payload.ProcessedReceipts) do
-								if not seen[rId] then
+								if not seen[rId] and not (removedSet and removedSet[rId]) then
 									seen[rId] = true
 									table.insert(combined, rId)
 								end
@@ -5371,6 +5456,7 @@ function DataManager.SavePlayer(player: Player, releaseLock: boolean?): boolean
 			end
 			if ok then
 				finalOk = true
+				removedReceipts[player] = nil
 				if shouldRelease then
 					lockOwned[player] = false
 					curProf.SessionLock = nil
@@ -5635,6 +5721,9 @@ function DataManager.MarkReceiptProcessed(player: Player, purchaseId: string)
 	if not prof then
 		return
 	end
+	if removedReceipts[player] then
+		removedReceipts[player][purchaseId] = nil
+	end
 	if not table.find(prof.ProcessedReceipts, purchaseId) then
 		table.insert(prof.ProcessedReceipts, purchaseId)
 		while #prof.ProcessedReceipts > MAX_SAVED_RECEIPTS do
@@ -5652,11 +5741,46 @@ function DataManager.UnmarkReceiptProcessed(player: Player, purchaseId: string)
 	if idx then
 		table.remove(prof.ProcessedReceipts, idx)
 	end
+	local rMap = removedReceipts[player]
+	if not rMap then
+		rMap = {}
+		removedReceipts[player] = rMap
+	end
+	rMap[purchaseId] = true
+end
+
+function DataManager.ReserveTrollCharges(player: Player, delta: number)
+	if delta <= 0 then
+		return
+	end
+	reservedTrollCharges[player] = (reservedTrollCharges[player] or 0) + math.floor(delta)
+end
+
+function DataManager.ReleaseReservedTrollCharges(player: Player, delta: number)
+	if delta <= 0 then
+		return
+	end
+	local nextVal = (reservedTrollCharges[player] or 0) - math.floor(delta)
+	if nextVal <= 0 then
+		reservedTrollCharges[player] = nil
+	else
+		reservedTrollCharges[player] = nextVal
+	end
+end
+
+function DataManager.GetAvailableTrollCharges(player: Player): number
+	local prof = profiles[player]
+	if not prof then
+		return 0
+	end
+	return ReceiptPolicy.availableCharges(prof.TrollCharges, reservedTrollCharges[player] or 0)
 end
 
 function DataManager.CleanupPlayer(player: Player)
 	closingPlayers[player] = true
 	pendingSave[player] = nil
+	reservedTrollCharges[player] = nil
+	removedReceipts[player] = nil
 	DataManager.SavePlayer(player, true)
 	if not savingInFlight[player] then
 		profiles[player] = nil
@@ -5711,7 +5835,7 @@ return DataManager
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="13">
         <Properties>
           <string name="Name">HazardDirector</string>
           <string name="Source"><![CDATA[--!strict
@@ -6510,7 +6634,7 @@ return HazardDirector
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="13">
+      <Item class="Script" referent="14">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -7005,7 +7129,7 @@ print("[RagdollDeliveryChaos - Server v2.3] Khoi tao thanh cong! Duong deo vat l
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">MonetizationService</string>
           <string name="Source"><![CDATA[--!strict
@@ -7070,7 +7194,7 @@ function MonetizationService.SyncPerks(player: Player)
 		HasGloves = prof.HasMagnetGloves,
 		HasBoots = prof.HasSpikedBoots,
 		HasLuckyCharm = prof.HasLuckyCharm,
-		TrollCharges = prof.TrollCharges,
+		TrollCharges = DataManager.GetAvailableTrollCharges(player),
 		Coins = prof.DeliveryCoins,
 		DeliveriesCompleted = prof.DeliveriesCompleted,
 		BestMeters = prof.BestMeters,
@@ -7653,28 +7777,67 @@ function MonetizationService.Init()
 			end
 
 			local actionName = matchedAction
+			-- Gói cộng lượt bền vững: bọc pcall bảo vệ cặp Reserve..Save..Release, luôn hoàn nguyên sạch nếu có lỗi hoặc ngoại lệ.
+			if actionName == "GrantTrollCharges" then
+				local delta = 3
+				DataManager.ReserveTrollCharges(buyer, delta)
+				buyerProf.TrollCharges += delta
+				DataManager.MarkReceiptProcessed(buyer, pId)
+				local okSave, savedOk = pcall(function()
+					return DataManager.SavePlayer(buyer)
+				end)
+				if not okSave or not savedOk then
+					buyerProf.TrollCharges = math.max(0, buyerProf.TrollCharges - delta)
+					DataManager.UnmarkReceiptProcessed(buyer, pId)
+					DataManager.ReleaseReservedTrollCharges(buyer, delta)
+					MonetizationService.SyncPerks(buyer)
+					return Enum.ProductPurchaseDecision.NotProcessedYet
+				end
+				DataManager.ReleaseReservedTrollCharges(buyer, delta)
+				MonetizationService.SyncPerks(buyer)
+				Locale.SendBanner(
+					buyer,
+					"Added +3 Troll Shove Shockwaves [G]!",
+					"Đã cộng +3 Lượt Sóng Đẩy Trêu Bạn [G]!",
+					Color3.fromRGB(220, 95, 255)
+				)
+				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+
+			-- Hiệu ứng tức thời trong phiên: lưu bền vững biên lai TRƯỚC; nếu hiệu ứng thất bại gỡ thật pId khỏi DataStore qua removedReceipts.
+			DataManager.MarkReceiptProcessed(buyer, pId)
+			if not DataManager.SavePlayer(buyer) then
+				DataManager.UnmarkReceiptProcessed(buyer, pId)
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+
 			local chargesBefore = buyerProf.TrollCharges
 			local ok, granted = pcall(function()
 				return MonetizationService.ExecuteProductReward(buyer, actionName)
 			end)
 			if ok and granted then
-				local chargesDelta = math.max(0, buyerProf.TrollCharges - chargesBefore)
-				DataManager.MarkReceiptProcessed(buyer, pId)
-				local savedOk = DataManager.SavePlayer(buyer)
-				if not savedOk then
-					if chargesDelta > 0 then
-						if buyerProf.TrollCharges >= chargesDelta then
-							buyerProf.TrollCharges -= chargesDelta
-							DataManager.UnmarkReceiptProcessed(buyer, pId)
-							MonetizationService.SyncPerks(buyer)
-							return Enum.ProductPurchaseDecision.NotProcessedYet
-						end
-						warn("[MonetizationService] Khong the rollback TrollCharges (da su dung) — giu PurchaseGranted cho " .. buyer.Name)
-					else
+				local fallbackDelta = math.max(0, buyerProf.TrollCharges - chargesBefore)
+				if fallbackDelta > 0 then
+					-- Khóa 2 lượt fallback cho đến khi ghi bền vững thành công xuống DataStore
+					DataManager.ReserveTrollCharges(buyer, fallbackDelta)
+					MonetizationService.SyncPerks(buyer)
+					local okFb, savedFb = pcall(function()
+						return DataManager.SavePlayer(buyer)
+					end)
+					if not okFb or not savedFb then
 						DataManager.RequestSave(buyer)
 					end
+					DataManager.ReleaseReservedTrollCharges(buyer, fallbackDelta)
+					MonetizationService.SyncPerks(buyer)
 				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			DataManager.UnmarkReceiptProcessed(buyer, pId)
+			local okUndo, undone = pcall(function()
+				return DataManager.SavePlayer(buyer)
+			end)
+			if not okUndo or not undone then
+				DataManager.RequestSave(buyer)
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end)
@@ -7692,7 +7855,7 @@ return MonetizationService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">RagdollManager</string>
           <string name="Source"><![CDATA[--!strict
@@ -8060,7 +8223,7 @@ end
 
 function RagdollManager.TryTrollShoveFriends(player: Player)
 	local prof = DataManager.GetProfile(player)
-	if not prof or prof.TrollCharges <= 0 then
+	if not prof or DataManager.GetAvailableTrollCharges(player) <= 0 then
 		Locale.SendBanner(
 			player,
 			"Out of Troll Shoves! Grab more in the Shop for hilarious ragdoll moments!",
@@ -8262,19 +8425,19 @@ return RagdollManager
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="16">
+  <Item class="StarterPlayer" referent="17">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="17">
+    <Item class="StarterPlayerScripts" referent="18">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="18">
+      <Item class="Folder" referent="19">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="19">
+        <Item class="LocalScript" referent="20">
           <Properties>
             <string name="Name">CameraAndRagdollFX</string>
             <string name="Source"><![CDATA[--!strict
@@ -8726,7 +8889,7 @@ end)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="20">
+        <Item class="LocalScript" referent="21">
           <Properties>
             <string name="Name">DeliveryHUD</string>
             <string name="Source"><![CDATA[--!strict
@@ -11594,7 +11757,7 @@ actionRemote:FireServer("RequestSync")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="21">
+        <Item class="ModuleScript" referent="22">
           <Properties>
             <string name="Name">HudLayout</string>
             <string name="Source"><![CDATA[--!strict
@@ -11685,7 +11848,7 @@ return HudLayout
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="23">
           <Properties>
             <string name="Name">WaypointController</string>
             <string name="Source"><![CDATA[--!strict
@@ -11891,7 +12054,7 @@ return WaypointController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="23">
+  <Item class="Workspace" referent="24">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>
