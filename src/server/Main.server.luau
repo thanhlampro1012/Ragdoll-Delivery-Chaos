@@ -210,6 +210,7 @@ RemotesInit.GetEvent("CarrierActionRequest").OnServerEvent:Connect(function(play
 end)
 
 -- 3. Quản lý người chơi vào / rời phòng
+local charAddedConns: { [Player]: RBXScriptConnection } = {}
 local function onPlayerAdded(player: Player)
 	local prof = DataManager.LoadPlayer(player)
 	if not prof then
@@ -257,7 +258,10 @@ local function onPlayerAdded(player: Player)
 		end
 	end
 
-	player.CharacterAdded:Connect(onCharacter)
+	if charAddedConns[player] then
+		charAddedConns[player]:Disconnect()
+	end
+	charAddedConns[player] = player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
 		task.spawn(onCharacter, player.Character)
 	end
@@ -269,6 +273,10 @@ for _, existing in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	if charAddedConns[player] then
+		charAddedConns[player]:Disconnect()
+		charAddedConns[player] = nil
+	end
 	lastActionClock[player] = nil
 	lastSyncReqClock[player] = nil
 	lastLangClock[player] = nil

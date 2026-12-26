@@ -115,10 +115,20 @@ function MonetizationService.CheckOwnedPasses(player: Player)
 			return
 		end
 		if info.Id > 0 then
-			local ok, owns = pcall(function()
-				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, info.Id)
-			end)
-			if ok and owns and player.Parent == Players then
+			local owns = false
+			for attempt = 1, 3 do
+				local ok, res = pcall(function()
+					return MarketplaceService:UserOwnsGamePassAsync(player.UserId, info.Id)
+				end)
+				if ok then
+					owns = res == true
+					break
+				end
+				if attempt < 3 then
+					task.wait(0.5 * attempt)
+				end
+			end
+			if owns and player.Parent == Players then
 				MonetizationService.GrantGamepass(player, passKey, true)
 			end
 		end
@@ -591,52 +601,80 @@ function MonetizationService.Init()
 		end
 	end)
 
+	local receiptBusy: { [number]: boolean } = {}
 	MarketplaceService.ProcessReceipt = function(receipt)
-		local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
-		if buyer and DataManager.IsLoading(buyer) then
-			local waitDeadline = os.clock() + 5.0
-			while DataManager.IsLoading(buyer) and buyer.Parent == Players and os.clock() < waitDeadline do
-				task.wait(0.1)
-			end
-		end
-		local buyerProf = if buyer then DataManager.GetProfile(buyer) else nil
-		if not buyer or buyer.Parent ~= Players or not buyerProf or not DataManager.IsReady(buyer) then
+		local buyerId = receipt.PlayerId
+		if receiptBusy[buyerId] then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
+		receiptBusy[buyerId] = true
 
-		local pId = tostring(receipt.PurchaseId)
-		if DataManager.HasProcessedReceipt(buyer, pId) then
-			if DataManager.SavePlayer(buyer) then
+		local okCall, res = pcall(function(): Enum.ProductPurchaseDecision
+			local buyer = Players:GetPlayerByUserId(buyerId)
+			if buyer and DataManager.IsLoading(buyer) then
+				local waitDeadline = os.clock() + 5.0
+				while DataManager.IsLoading(buyer) and buyer.Parent == Players and os.clock() < waitDeadline do
+					task.wait(0.1)
+				end
+			end
+			local buyerProf = if buyer then DataManager.GetProfile(buyer) else nil
+			if not buyer or buyer.Parent ~= Players or not buyerProf or not DataManager.IsReady(buyer) then
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+
+			local pId = tostring(receipt.PurchaseId)
+			if DataManager.HasProcessedReceipt(buyer, pId) then
+				if DataManager.SavePlayer(buyer) then
+					return Enum.ProductPurchaseDecision.PurchaseGranted
+				end
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+
+			local matchedAction: string? = nil
+			for _, info in pairs(MonetizationConfig.PRODUCTS) do
+				if info.Id > 0 and info.Id == receipt.ProductId then
+					matchedAction = info.RewardAction
+					break
+				end
+			end
+
+			if not matchedAction then
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+
+			local actionName = matchedAction
+			local chargesBefore = buyerProf.TrollCharges
+			local ok, granted = pcall(function()
+				return MonetizationService.ExecuteProductReward(buyer, actionName)
+			end)
+			if ok and granted then
+				local chargesDelta = math.max(0, buyerProf.TrollCharges - chargesBefore)
+				DataManager.MarkReceiptProcessed(buyer, pId)
+				local savedOk = DataManager.SavePlayer(buyer)
+				if not savedOk then
+					if chargesDelta > 0 then
+						if buyerProf.TrollCharges >= chargesDelta then
+							buyerProf.TrollCharges -= chargesDelta
+							DataManager.UnmarkReceiptProcessed(buyer, pId)
+							MonetizationService.SyncPerks(buyer)
+							return Enum.ProductPurchaseDecision.NotProcessedYet
+						end
+						warn("[MonetizationService] Khong the rollback TrollCharges (da su dung) — giu PurchaseGranted cho " .. buyer.Name)
+					else
+						DataManager.RequestSave(buyer)
+					end
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet
-		end
+		end)
 
-		local matchedAction: string? = nil
-		for _, info in pairs(MonetizationConfig.PRODUCTS) do
-			if info.Id > 0 and info.Id == receipt.ProductId then
-				matchedAction = info.RewardAction
-				break
-			end
-		end
-
-		if not matchedAction then
+		receiptBusy[buyerId] = nil
+		if not okCall or typeof(res) ~= "EnumItem" then
+			warn("[MonetizationService] Loi ngoai le ProcessReceipt: " .. tostring(res))
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
-
-		local actionName = matchedAction
-		local ok, granted = pcall(function()
-			return MonetizationService.ExecuteProductReward(buyer, actionName)
-		end)
-		if ok and granted then
-			DataManager.MarkReceiptProcessed(buyer, pId)
-			local savedOk = DataManager.SavePlayer(buyer)
-			if actionName == "GrantTrollCharges" and not savedOk then
-				return Enum.ProductPurchaseDecision.NotProcessedYet
-			end
-			return Enum.ProductPurchaseDecision.PurchaseGranted
-		end
-		return Enum.ProductPurchaseDecision.NotProcessedYet
+		return res :: Enum.ProductPurchaseDecision
 	end
 end
 

@@ -2099,7 +2099,7 @@ for cId, cBtn in pairs(calloutButtons) do
 end
 
 UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)
-	if gp then
+	if gp or titleOverlay.Visible then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.R then
